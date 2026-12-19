@@ -134,27 +134,33 @@ impl Action {
             Action::Mouse(MouseButton::Back) => "Botón 4 (atrás)".into(),
             Action::Mouse(MouseButton::Forward) => "Botón 5 (adelante)".into(),
             Action::Keys(k) => format!("Atajo (tecla {})", k.key),
-            Action::MissionControl => "Mission Control".into(),
-            Action::AppExpose => "Ventanas de la app (App Exposé)".into(),
-            Action::ShowDesktop => "Mostrar escritorio".into(),
-            Action::Launchpad => "Launchpad / Apps".into(),
+            Action::MissionControl => os("Mission Control", "Vista de tareas (Win+Tab)"),
+            Action::AppExpose => os("Ventanas de la app (App Exposé)", "Vista de tareas (Win+Tab)"),
+            Action::ShowDesktop => os("Mostrar escritorio", "Mostrar escritorio (Win+D)"),
+            Action::Launchpad => os("Launchpad / Apps", "Menú Inicio"),
             Action::SpaceLeft => "Escritorio de la izquierda".into(),
             Action::SpaceRight => "Escritorio de la derecha".into(),
-            Action::NotificationCenter => "Centro de notificaciones".into(),
-            Action::Undo => "Deshacer (⌘Z)".into(),
-            Action::Redo => "Rehacer (⇧⌘Z)".into(),
-            Action::Copy => "Copiar (⌘C)".into(),
-            Action::Paste => "Pegar (⌘V)".into(),
-            Action::Back => "Atrás (⌘[)".into(),
-            Action::Forward => "Adelante (⌘])".into(),
-            Action::ZoomIn => "Acercar (⌘+)".into(),
-            Action::ZoomOut => "Alejar (⌘−)".into(),
+            Action::NotificationCenter => os("Centro de notificaciones", "Notificaciones (Win+N)"),
+            Action::Undo => os("Deshacer (⌘Z)", "Deshacer (Ctrl+Z)"),
+            Action::Redo => os("Rehacer (⇧⌘Z)", "Rehacer (Ctrl+Y)"),
+            Action::Copy => os("Copiar (⌘C)", "Copiar (Ctrl+C)"),
+            Action::Paste => os("Pegar (⌘V)", "Pegar (Ctrl+V)"),
+            Action::Back => os("Atrás (⌘[)", "Atrás (Alt+←)"),
+            Action::Forward => os("Adelante (⌘])", "Adelante (Alt+→)"),
+            Action::ZoomIn => os("Acercar (⌘+)", "Acercar (Ctrl++)"),
+            Action::ZoomOut => os("Alejar (⌘−)", "Alejar (Ctrl+−)"),
             Action::TogglePause => "Pausar / reanudar el controlador".into(),
         }
     }
 }
 
-/// Un evento para macOS. Las coordenadas absolutas están en puntos globales de
+/// El nombre que corresponde al sistema para el que se compila.
+fn os(mac: &str, windows: &str) -> String {
+    if cfg!(windows) { windows.into() } else { mac.into() }
+}
+
+/// Un evento para el sistema (macOS o Windows). En Windows las coordenadas
+/// son píxeles del escritorio virtual (la app es "DPI-aware"). Las coordenadas absolutas están en puntos globales de
 /// pantalla (origen arriba a la izquierda de la pantalla principal, como
 /// `CGEvent`); las relativas, en puntos.
 #[derive(Clone, Copy, Debug, PartialEq)]

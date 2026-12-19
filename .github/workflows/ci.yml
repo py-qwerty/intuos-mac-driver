@@ -1,0 +1,39 @@
+# Compila y prueba en macOS y en Windows en cada subida a GitHub.
+# En Windows, además, deja descargable el .exe (pestaña «Actions» → la
+# ejecución → «Artifacts» → intuos-driver-windows).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test
+      - name: Clippy (sin avisos)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Compilar en modo release
+        run: cargo build --release
+      - name: Empaquetar para Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+      - name: Subir el .zip de Windows
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: intuos-driver-windows
+          path: dist/Intuos-Driver-Windows.zip

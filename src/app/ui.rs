@@ -578,7 +578,7 @@ impl SettingsApp {
             ui.label(
                 RichText::new(
                     "Nota: «Pausar / reanudar el controlador» pausa desde la tableta, pero en pausa la tableta vuelve a modo ratón \
-                     y sus botones ya no llegan: para reanudar usa el icono de la barra de menús.",
+                     y sus botones ya no llegan: para reanudar usa el icono de ".to_owned() + sys::TRAY_PLACE + ".",
                 )
                 .small()
                 .weak(),
@@ -596,7 +596,7 @@ impl SettingsApp {
                     toggle(ui, &mut cfg.yield_to_pizarra);
                 },
             );
-            row(ui, "Abrir al iniciar sesión", "Arranca el controlador solo al encender el Mac.", |ui| {
+            row(ui, "Abrir al iniciar sesión", sys::LOGIN_HELP, |ui| {
                 let mut on = self.shared.login_item.load(Ordering::Relaxed);
                 if toggle(ui, &mut on).changed() {
                     tray::toggle_login_item(&self.shared);
@@ -611,9 +611,11 @@ impl SettingsApp {
         });
 
         card(ui, "Información", |ui| {
-            row(ui, "Permiso de Accesibilidad", "", |ui| {
-                ui.label(if self.shared.demo { "Modo demostración (no se comprueba)" } else { "Concedido" });
-            });
+            if sys::NEEDS_PERMISSION {
+                row(ui, "Permiso de Accesibilidad", "", |ui| {
+                    ui.label(if self.shared.demo { "Modo demostración (no se comprueba)" } else { "Concedido" });
+                });
+            }
             row(ui, "Fichero de ajustes", "Se guarda solo al cambiar algo. Los atajos de teclado a medida se editan ahí.", |ui| {
                 ui.add(egui::Label::new(RichText::new(Config::path().display().to_string()).monospace()).wrap());
             });

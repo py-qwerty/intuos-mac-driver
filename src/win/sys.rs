@@ -1,0 +1,257 @@
+//! Llamadas sueltas a Windows que necesita la aplicación: pantallas, abrir al
+//! iniciar sesión, detectar Pizarra, una sola copia abierta y la ventana de
+//! Ajustes. Son las mismas funciones (mismos nombres) que `mac::sys`.
+//!
+//! Casi todo es `unsafe`: son llamadas directas a la API de Windows (escrita
+//! en C), y Rust no puede comprobar por nosotros que se usan bien.
+
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOF_PRIMARY};
+use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GWL_EXSTYLE, GetWindowLongPtrW, IsWindowVisible, LWA_ALPHA, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow, WS_EX_LAYERED,
+};
+use windows::core::{BOOL, PCWSTR};
+
+use crate::app::state::Screens;
+use crate::geometry::Rect;
+
+/// Nombre del ejecutable de Pizarra en Windows (si algún día se compila allí).
+pub const PIZARRA_EXE: &str = "pizarra.exe";
+/// Título de la ventana de Ajustes (también sirve para encontrarla).
+pub const WINDOW_TITLE: &str = "Ajustes de Intuos Driver";
+/// Dónde está el icono de la app (para los textos de la ventana).
+pub const TRAY_PLACE: &str = "la bandeja del sistema (junto al reloj; quizá dentro de la flecha «^»)";
+/// Explicación de «Abrir al iniciar sesión».
+pub const LOGIN_HELP: &str = "Arranca el controlador solo al entrar en Windows.";
+/// Windows no pide ningún permiso para inyectar eventos de ratón y teclado.
+pub const NEEDS_PERMISSION: bool = false;
+
+/// Clave del registro con los programas que se abren al iniciar sesión (solo
+/// para este usuario: no hace falta ser administrador).
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "IntuosDriver";
+
+/// Texto de Rust → texto de Windows (UTF-16 terminado en 0).
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+// ------------------------------------------------------------ Arranque
+
+/// Se llama al principio de `main`. Hace la app "DPI-aware por monitor": así
+/// Windows nos habla en píxeles reales de cada pantalla (si no, con el zoom
+/// de pantalla al 150 % el lápiz no llegaría a las esquinas).
+pub fn init() {
+    // SAFETY: llamada sin punteros; si ya estaba puesto (p. ej. por winit),
+    // falla sin más.
+    unsafe {
+        let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+}
+
+// ------------------------------------------------------------ Pantallas
+
+/// Las pantallas conectadas, en píxeles del escritorio virtual (origen arriba
+/// a la izquierda de la pantalla principal). La app es "DPI-aware" (winit lo
+/// activa al arrancar), así que son píxeles reales, los mismos que usan los
+/// eventos que inyectamos.
+pub fn screens() -> Screens {
+    unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+        // SAFETY: `data` es el puntero a la lista que pasamos abajo, viva
+        // mientras dura `EnumDisplayMonitors`.
+        let list = unsafe { &mut *(data.0 as *mut Vec<(Rect, bool)>) };
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        // SAFETY: `info` tiene el tamaño indicado en `cbSize`.
+        if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+            let r = info.rcMonitor;
+            let rect = Rect::new(r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
+            list.push((rect, info.dwFlags & MONITORINFOF_PRIMARY != 0));
+        }
+        BOOL(1) // seguir con la siguiente
+    }
+    let mut list: Vec<(Rect, bool)> = Vec::new();
+    // SAFETY: la función de arriba solo usa `list` mientras dura la llamada.
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut list as *mut _ as isize));
+    }
+    // La principal, la primera (como en macOS).
+    list.sort_by_key(|(_, primary)| !primary);
+    let main = list.first().map(|(r, _)| *r).unwrap_or(Rect::new(0.0, 0.0, 1920.0, 1080.0));
+    Screens { main, all: list.into_iter().map(|(r, _)| r).collect() }
+}
+
+// ------------------------------------------------------------ Permiso
+
+/// En Windows no hay permiso de Accesibilidad: siempre se puede.
+pub fn accessibility_trusted() -> bool {
+    true
+}
+
+/// No hace nada en Windows (no hay permiso que pedir).
+pub fn request_accessibility() {}
+
+/// Abre una dirección o un fichero con el programa que le corresponda.
+pub fn open_url(url: &str) {
+    let (op, file) = (wide("open"), wide(url));
+    // SAFETY: las cadenas viven hasta el final de la llamada.
+    unsafe {
+        ShellExecuteW(None, PCWSTR(op.as_ptr()), PCWSTR(file.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+    }
+}
+
+// ------------------------------------------------- Abrir al iniciar sesión
+
+/// En Windows el `.exe` es la app: siempre está "empaquetada".
+pub fn is_bundled() -> bool {
+    true
+}
+
+/// Ruta completa de este `.exe`, entre comillas (por si tiene espacios).
+fn exe_command() -> Option<String> {
+    let mut buf = vec![0u16; 1024];
+    // SAFETY: Windows escribe como mucho `buf.len()` caracteres.
+    let n = unsafe { GetModuleFileNameW(None, &mut buf) } as usize;
+    (n > 0 && n < buf.len()).then(|| format!("\"{}\"", String::from_utf16_lossy(&buf[..n])))
+}
+
+/// ¿Está la app en la lista de «abrir al iniciar sesión»?
+pub fn login_item_enabled() -> bool {
+    let (key, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    // SAFETY: sin búfer de salida: solo se pregunta si el valor existe.
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(value.as_ptr()), RRF_RT_REG_SZ, None, None, None) == ERROR_SUCCESS }
+}
+
+/// Activa o desactiva «Abrir al iniciar sesión» (valor en
+/// `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+pub fn set_login_item(enabled: bool) -> Result<(), String> {
+    let (key, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    let result = if enabled {
+        let command = exe_command().ok_or("no se encuentra la ruta del programa")?;
+        let data = wide(&command);
+        // SAFETY: `data` vive hasta el final de la llamada y su tamaño va en bytes.
+        unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(key.as_ptr()),
+                PCWSTR(value.as_ptr()),
+                REG_SZ.0,
+                Some(data.as_ptr().cast()),
+                (data.len() * 2) as u32,
+            )
+        }
+    } else {
+        // SAFETY: cadenas válidas hasta el final de la llamada.
+        unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(value.as_ptr())) }
+    };
+    if result == ERROR_SUCCESS { Ok(()) } else { Err(format!("Windows ha devuelto el error {}.", result.0)) }
+}
+
+// ------------------------------------------------------------ Otras apps
+
+/// ¿Hay un proceso con este nombre de ejecutable? (sin distinguir mayúsculas)
+fn process_running(exe: &str) -> bool {
+    // SAFETY: la "foto" de procesos se recorre con una estructura del tamaño
+    // indicado y se cierra al final.
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return false;
+        };
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut found = false;
+        let mut ok = Process32FirstW(snap, &mut entry).is_ok();
+        while ok {
+            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case(exe) {
+                found = true;
+                break;
+            }
+            ok = Process32NextW(snap, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(snap);
+        found
+    }
+}
+
+/// ¿Está abierta la app Pizarra?
+pub fn pizarra_running() -> bool {
+    process_running(PIZARRA_EXE)
+}
+
+/// ¿Hay ya otra copia de esta app en marcha? Se usa un "mutex con nombre":
+/// la primera copia lo crea y las demás ven que ya existe.
+pub fn already_running() -> bool {
+    let name = wide("Local\\IntuosDriver-una-sola-copia");
+    // SAFETY: el nombre vive hasta el final de la llamada. El mutex no se
+    // cierra nunca a propósito: tiene que durar lo que dure la app.
+    unsafe {
+        match CreateMutexW(None, false, PCWSTR(name.as_ptr())) {
+            Ok(_handle) => GetLastError() == ERROR_ALREADY_EXISTS,
+            Err(_) => false,
+        }
+    }
+}
+
+// ------------------------------------------------------------ USB
+
+/// En Windows no se reinicia la conexión USB (haría falta ser administrador):
+/// basta con devolverle el modo de fábrica, que ya hace `app::device`.
+pub fn reset_usb(_vid: u16, _pid: u16) -> bool {
+    false
+}
+
+// ------------------------------------------------------ Ventana de Ajustes
+
+fn settings_window() -> Option<HWND> {
+    let title = wide(WINDOW_TITLE);
+    // SAFETY: la cadena vive hasta el final de la llamada.
+    unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) }.ok().filter(|h| !h.is_invalid())
+}
+
+/// Trae la ventana de Ajustes al frente.
+pub fn show_settings_window() {
+    if let Some(hwnd) = settings_window() {
+        // SAFETY: `hwnd` es una ventana de esta app.
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+/// Oculta la ventana de Ajustes (la app sigue en la bandeja).
+pub fn hide_settings_window() {
+    if let Some(hwnd) = settings_window() {
+        // SAFETY: `hwnd` es una ventana de esta app.
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+/// Opacidad de la ventana (0 = invisible, 1 = normal), para arrancar oculta
+/// sin destello (ver `app::ui`).
+pub fn set_settings_window_alpha(alpha: f64) {
+    if let Some(hwnd) = settings_window() {
+        // SAFETY: `hwnd` es una ventana de esta app. Para poder cambiar la
+        // opacidad, la ventana tiene que tener el estilo "layered".
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            if style & WS_EX_LAYERED.0 as isize == 0 {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
+            }
+            let _ = SetLayeredWindowAttributes(hwnd, Default::default(), (alpha.clamp(0.0, 1.0) * 255.0) as u8, LWA_ALPHA);
+        }
+    }
+}
+
+/// ¿Está la ventana de Ajustes a la vista?
+pub fn settings_window_visible() -> bool {
+    // SAFETY: `hwnd` es una ventana de esta app.
+    settings_window().is_some_and(|hwnd| unsafe { IsWindowVisible(hwnd) }.as_bool())
+}

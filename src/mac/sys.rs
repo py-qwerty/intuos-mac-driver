@@ -22,6 +22,15 @@ use crate::app::state::Screens;
 pub const PIZARRA_BUNDLE_ID: &str = "io.github.py-qwerty.pizarra";
 /// Título de la ventana de Ajustes (también sirve para encontrarla).
 pub const WINDOW_TITLE: &str = "Ajustes de Intuos Driver";
+/// Dónde está el icono de la app (para los textos de la ventana).
+pub const TRAY_PLACE: &str = "la barra de menús";
+/// Explicación de «Abrir al iniciar sesión».
+pub const LOGIN_HELP: &str = "Arranca el controlador solo al encender el Mac.";
+/// macOS exige el permiso de Accesibilidad para inyectar eventos.
+pub const NEEDS_PERMISSION: bool = true;
+
+/// Se llama al principio de `main` (en macOS no hay nada que preparar).
+pub fn init() {}
 
 // ------------------------------------------------------------ Pantallas
 

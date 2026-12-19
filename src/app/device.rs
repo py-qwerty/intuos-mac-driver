@@ -116,9 +116,13 @@ pub fn start(control: Arc<Control>, tx: Sender<Packet>) {
 
 fn open(iface: i32) -> Result<hidapi::HidDevice, bool> {
     let api = hidapi::HidApi::new().map_err(|_| false)?;
+    // En Windows una interfaz puede aparecer varias veces (una por
+    // "colección" HID); la de los datos de Wacom es la de página de uso
+    // propia del fabricante (0xFFxx), así que se prefiere esa.
     let Some(info) = api
         .device_list()
-        .find(|d| d.vendor_id() == WACOM_VID && d.product_id() == INTUOS_PT_S_PID && d.interface_number() == iface)
+        .filter(|d| d.vendor_id() == WACOM_VID && d.product_id() == INTUOS_PT_S_PID && d.interface_number() == iface)
+        .max_by_key(|d| d.usage_page() >= 0xFF00)
         .cloned()
     else {
         return Err(false); // no está conectada

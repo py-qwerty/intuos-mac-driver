@@ -37,6 +37,8 @@ Uso: intuos-mac-driver [opciones]
   --icono RUTA     Escribe el icono de la app (PNG de 1024 px) y termina.
   --help           Esta ayuda.";
 
+    sys::init();
+
     // --- Opciones de la línea de órdenes ---
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a == flag);
@@ -60,7 +62,7 @@ Uso: intuos-mac-driver [opciones]
 
     // Dos copias a la vez se pelearían por la tableta.
     if sys::already_running() {
-        eprintln!("Intuos Driver ya está abierto (mira en la barra de menús).");
+        eprintln!("Intuos Driver ya está abierto (mira en {}).", sys::TRAY_PLACE);
         return Ok(());
     }
 

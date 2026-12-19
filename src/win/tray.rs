@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::SetTimer;
+use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::UI::WindowsAndMessaging::SetTimer;
 
 use crate::app::icon;
 use crate::app::state::{Shared, State};
@@ -43,7 +43,7 @@ thread_local! {
 fn tray_image(paused: bool) -> Option<Icon> {
     let mut img = icon::app_icon(32);
     if paused {
-        for px in img.rgba.chunks_exact_mut(4) {
+        for px in img.rgba.as_chunks_mut::<4>().0 {
             px[3] /= 3;
         }
     }
@@ -96,7 +96,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
         });
     }
     // SAFETY: temporizador sin ventana; `on_timer` no usa datos prestados.
-    if unsafe { SetTimer(None, 0, TICK_MS, Some(on_timer)) } == 0 {
+    if unsafe { SetTimer(std::ptr::null_mut(), 0, TICK_MS, Some(on_timer)) } == 0 {
         return Err("no se ha podido crear el temporizador".into());
     }
     Ok(())

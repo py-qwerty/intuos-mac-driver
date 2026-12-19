@@ -43,20 +43,6 @@ winit = { version = "0.30", default-features = false }
 signal-hook = "0.4.6"
 
 [target.'cfg(windows)'.dependencies]
-# API de Windows (crate oficial de Microsoft). Las "features" eligen qué
-# partes de la API se compilan.
-windows = { version = "0.62", features = [
-    "Win32_Foundation",
-    "Win32_Graphics_Gdi",
-    "Win32_Security",
-    "Win32_System_Registry",
-    "Win32_System_Threading",
-    "Win32_System_Diagnostics_ToolHelp",
-    "Win32_System_LibraryLoader",
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_UI_HiDpi",
-    "Win32_UI_Shell",
-] }
 # Enlaces oficiales de Microsoft a la API de Windows, en su versión "cruda"
 # (solo declaraciones, sin envoltorios). Cada "feature" activa una parte:
 windows-sys = { version = "0.61", features = [
@@ -65,7 +51,15 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Controls",                 # POINTER_TYPE_INFO, HSYNTHETICPOINTERDEVICE
     "Win32_UI_Input_KeyboardAndMouse",   # SendInput, INPUT, VK_…
     "Win32_UI_Input_Pointer",            # POINTER_INFO, POINTER_PEN_INFO, POINTER_FLAG_…
-    "Win32_UI_WindowsAndMessaging",      # GetCursorPos, GetSystemMetrics, PT_PEN, PEN_FLAG_…
+    "Win32_UI_WindowsAndMessaging",      # GetCursorPos, GetSystemMetrics, PT_PEN, PEN_FLAG_…, bandeja, ventanas
+    # Para la app (src/win/sys.rs y tray.rs):
+    "Win32_Graphics_Gdi",                # pantallas (EnumDisplayMonitors)
+    "Win32_Security",                    # CreateMutexW (una sola copia)
+    "Win32_System_Diagnostics_ToolHelp", # lista de procesos (¿Pizarra abierta?)
+    "Win32_System_Registry",             # abrir al iniciar sesión
+    "Win32_System_Threading",            # CreateMutexW
+    "Win32_UI_HiDpi",                    # píxeles reales con zoom de pantalla
+    "Win32_UI_Shell",                    # ShellExecuteW
 ] }
 
 [profile.release]

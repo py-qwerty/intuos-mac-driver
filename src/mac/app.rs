@@ -316,6 +316,7 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
                 outs.extend(engine.release_all(now));
                 contacts.clear();
             }
+            shared.control.set_reset_on_release(!shared.yielding());
             shared.control.set_wanted(want);
         }
 

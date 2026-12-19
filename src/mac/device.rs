@@ -45,6 +45,9 @@ pub struct Control {
     want: AtomicBool,
     /// Salir: soltar la tableta y terminar los hilos.
     quit: AtomicBool,
+    /// Al soltarla, dejarla como recién enchufada (no si se cede a Pizarra:
+    /// ella la pone en su modo y reiniciar el USB solo le estorbaría).
+    reset_on_release: AtomicBool,
     status: AtomicU8,
     /// Hilos que tienen ahora mismo una interfaz abierta.
     open: Mutex<u8>,
@@ -56,6 +59,7 @@ impl Control {
         Arc::new(Self {
             want: AtomicBool::new(want),
             quit: AtomicBool::new(false),
+            reset_on_release: AtomicBool::new(true),
             status: AtomicU8::new(Status::Searching as u8),
             open: Mutex::new(0),
             epoch: Instant::now(),
@@ -63,6 +67,10 @@ impl Control {
     }
     pub fn set_wanted(&self, want: bool) {
         self.want.store(want, Ordering::SeqCst);
+    }
+    /// ¿Reiniciar la conexión USB al soltar la tableta? (sí salvo al cederla a Pizarra)
+    pub fn set_reset_on_release(&self, reset: bool) {
+        self.reset_on_release.store(reset, Ordering::SeqCst);
     }
     pub fn wanted(&self) -> bool {
         self.want.load(Ordering::SeqCst) && !self.quit.load(Ordering::SeqCst)
@@ -91,10 +99,7 @@ impl Control {
         while *self.open.lock().unwrap() > 0 && t0.elapsed() < timeout {
             thread::sleep(Duration::from_millis(20));
         }
-        // Por si algún hilo no llegó a hacerlo: abrir y dejar en modo ratón.
-        if *self.open.lock().unwrap() == 0 {
-            restore_mouse_mode();
-        }
+        // Los hilos la reinician al cerrar; si no llegaron a abrirla, nada que hacer.
     }
 }
 
@@ -121,12 +126,19 @@ fn open(iface: i32) -> Result<hidapi::HidDevice, bool> {
     info.open_device(&api).map_err(|_| true) // conectada pero ocupada
 }
 
-/// Abre la interfaz del lápiz un momento y deja la tableta en modo ratón.
+unsafe extern "C" {
+    fn intuos_usb_reenumerate(vid: i32, pid: i32) -> i32;
+}
+
+/// Deja la tableta como recién enchufada: le manda el modo de fábrica y
+/// reinicia su conexión USB (como desenchufarla y enchufarla, pero por
+/// software). Solo se debe llamar cuando nadie la tiene abierta.
 pub fn restore_mouse_mode() -> bool {
-    match open(PEN_INTERFACE) {
-        Ok(dev) => dev.send_feature_report(&MODE_MOUSE).is_ok(),
-        Err(_) => false,
+    if let Ok(dev) = open(PEN_INTERFACE) {
+        let _ = dev.send_feature_report(&MODE_MOUSE);
     }
+    // SAFETY: función C sin estado compartido; solo usa IOKit.
+    unsafe { intuos_usb_reenumerate(WACOM_VID as i32, INTUOS_PT_S_PID as i32) == 0 }
 }
 
 fn reader(iface: i32, c: Arc<Control>, tx: Sender<Packet>) {
@@ -173,13 +185,21 @@ fn reader(iface: i32, c: Arc<Control>, tx: Sender<Packet>) {
                 Err(_) => break, // desconectada
             }
         }
+        drop(dev);
+        let left = {
+            let mut open = c.open.lock().unwrap();
+            *open -= 1;
+            *open
+        };
         if pen {
-            // Devolverla a modo ratón para que macOS (u otra app) la use.
-            let _ = dev.send_feature_report(&MODE_MOUSE);
             c.set_status(if c.wanted() { Status::Searching } else { Status::Released });
         }
-        drop(dev);
-        *c.open.lock().unwrap() -= 1;
+        // Al soltarla a propósito (pausa, Pizarra, salir), el último hilo en
+        // cerrar la deja como recién enchufada para que macOS la use.
+        let reset = c.reset_on_release.load(Ordering::SeqCst) || c.quit.load(Ordering::SeqCst);
+        if left == 0 && !c.wanted() && reset {
+            restore_mouse_mode();
+        }
         thread::sleep(Duration::from_millis(300));
     }
 }

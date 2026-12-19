@@ -9,8 +9,9 @@ pub const PEN_INTERFACE: i32 = 0;
 pub const TOUCH_INTERFACE: i32 = 1;
 /// Feature report que pasa la tableta a "modo Wacom" (lápiz absoluto con presión).
 pub const MODE_WACOM: [u8; 2] = [0x02, 0x02];
-/// Feature report del modo ratón (el de fábrica; lo deja así al desenchufar).
-pub const MODE_MOUSE: [u8; 2] = [0x02, 0x00];
+/// Feature report del modo de fábrica (el que tiene recién enchufada; medido:
+/// tras reiniciar la conexión USB el report 2 vale `02 01`; `[2, 0]` lo rechaza).
+pub const MODE_MOUSE: [u8; 2] = [0x02, 0x01];
 
 pub const PEN_MAX_X: f32 = 15200.0;
 pub const PEN_MAX_Y: f32 = 9500.0;

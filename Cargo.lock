@@ -1897,6 +1897,7 @@ dependencies = [
  "signal-hook",
  "tray-icon",
  "windows",
+ "windows-sys 0.61.2",
  "winit",
 ]
 

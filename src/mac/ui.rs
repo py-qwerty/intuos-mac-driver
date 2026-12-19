@@ -660,8 +660,8 @@ fn touch_page(ui: &mut Ui, cfg: &mut Config) {
         row(ui, "Inercia", "Al soltar, el contenido sigue moviéndose un poco y se va frenando.", |ui| {
             toggle(ui, &mut t.momentum);
         });
-        row(ui, "Rozamiento de la inercia", "Parte de la velocidad que se pierde cada segundo. Más alto = se frena antes.", |ui| {
-            ui.add_enabled_ui(t.momentum, |ui| slider(ui, &mut t.friction, 0.5..=0.99, percent));
+        row(ui, "Duración de la inercia", "Parte de la velocidad que se conserva cada 1/60 s. Más alto = desliza más lejos.", |ui| {
+            ui.add_enabled_ui(t.momentum, |ui| slider(ui, &mut t.friction, 0.85..=0.99, percent));
         });
     });
 

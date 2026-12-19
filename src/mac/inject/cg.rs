@@ -62,7 +62,6 @@ unsafe extern "C" {
     fn CGGetActiveDisplayList(max: u32, displays: *mut u32, count: *mut u32) -> i32;
     fn CGDisplayBounds(display: u32) -> CGRect;
     fn CGPreflightPostEventAccess() -> bool;
-    fn AXIsProcessTrusted() -> bool;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -218,7 +217,7 @@ pub fn can_post_events() -> bool {
 
 /// ¿Tiene este proceso el permiso de Accesibilidad? No muestra ningún diálogo.
 pub fn accessibility_trusted() -> bool {
-    unsafe { AXIsProcessTrusted() }
+    crate::mac::sys::accessibility_trusted()
 }
 
 /// Versión mayor de macOS (15, 26, 27…), o 0 si no se puede leer.

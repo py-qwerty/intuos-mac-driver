@@ -1,6 +1,6 @@
 //! El icono de la bandeja del sistema (junto al reloj), su menú y el
 //! "vigilante": un temporizador del hilo principal que cada cuarto de segundo
-//! comprueba las pantallas, si Pizarra está abierta… y pone el menú al día.
+//! comprueba las pantallas, si Pizarra tiene el foco… y pone el menú al día.
 //!
 //! Es la versión de Windows de `mac::tray`, con las mismas funciones públicas.
 //! El icono y el menú solo se pueden usar desde el hilo de la interfaz (el que
@@ -154,9 +154,12 @@ impl Tray {
         if first {
             shared.trusted.store(true, Ordering::SeqCst); // en Windows no hay permiso que pedir
         }
-        // Una vez por segundo: Pizarra, pantallas e inicio de sesión.
+        // ¿Tiene Pizarra el foco? Se mira en cada tic para cederle la tableta
+        // (o recuperarla) enseguida.
+        shared.pizarra.store(sys::pizarra_frontmost(), Ordering::SeqCst);
+
+        // Una vez por segundo: pantallas e inicio de sesión.
         if first || self.ticks.is_multiple_of(4) {
-            shared.pizarra.store(sys::pizarra_running(), Ordering::SeqCst);
             shared.set_screens(sys::screens());
             shared.login_item.store(sys::login_item_enabled(), Ordering::Relaxed);
         }

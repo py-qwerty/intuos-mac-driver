@@ -3,7 +3,8 @@
 //!
 //! Hay tres clases de hilos:
 //! - el **principal** (interfaz): icono de la barra de menús, ventana de
-//!   Ajustes y un temporizador que vigila permisos, pantallas y Pizarra;
+//!   Ajustes y un temporizador que vigila permisos, pantallas y si Pizarra
+//!   tiene el foco;
 //! - los dos **lectores USB** (`mac::device`), que mandan paquetes por un canal;
 //! - el **motor** (aquí): recibe los paquetes, los pasa por [`Engine`] e
 //!   inyecta el resultado en macOS con [`Injector`].
@@ -99,7 +100,7 @@ pub struct Shared {
     dirty: AtomicBool,
     /// macOS nos deja inyectar eventos (permiso de Accesibilidad).
     pub trusted: AtomicBool,
-    /// La app Pizarra está abierta.
+    /// La app Pizarra está en primer plano (tiene el foco).
     pub pizarra: AtomicBool,
     quit: AtomicBool,
     engine_done: AtomicBool,

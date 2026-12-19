@@ -5,7 +5,7 @@
 //!
 //! [`Control`] decide si el controlador debe tener la tableta "cogida":
 //! - si sí: abre las interfaces, pasa la tableta a modo Wacom y lee;
-//! - si no (pausa, Pizarra abierta o salir): la vuelve a dejar en **modo
+//! - si no (pausa, Pizarra con el foco o salir): la vuelve a dejar en **modo
 //!   ratón** y cierra las interfaces, para que macOS (o Pizarra) la use.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};

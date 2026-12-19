@@ -1,6 +1,6 @@
 //! El icono de la barra de menús, su menú y el "vigilante": un temporizador
 //! del hilo principal que cada cuarto de segundo comprueba el permiso de
-//! Accesibilidad, las pantallas, si Pizarra está abierta… y pone el menú al día.
+//! Accesibilidad, las pantallas, si Pizarra tiene el foco… y pone el menú al día.
 //!
 //! Todo esto vive en el hilo principal porque AppKit (la interfaz de macOS)
 //! solo se puede usar desde ahí.
@@ -14,8 +14,8 @@ use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
     NSApplicationWillTerminateNotification, NSRunningApplication, NSWorkspace, NSWorkspaceApplicationKey,
-    NSWorkspaceDidLaunchApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
-    NSWorkspaceWillLaunchApplicationNotification, NSWorkspaceWillPowerOffNotification,
+    NSWorkspaceDidActivateApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
+    NSWorkspaceWillPowerOffNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSTimer};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
@@ -134,15 +134,14 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     Ok(())
 }
 
-/// Pide a macOS que avise cuando se abre o se cierra una app, para ceder la
-/// tableta a Pizarra cuanto antes (el vigilante lo comprueba también cada
-/// segundo, por si acaso).
+/// Pide a macOS que avise cuando cambia la app que tiene el foco, para ceder
+/// la tableta a Pizarra en cuanto pase al frente y recuperarla en cuanto se
+/// vaya a otra app (el vigilante lo comprueba también en cada tic, por si acaso).
 fn watch_pizarra(shared: &Arc<Shared>) {
     let center = NSWorkspace::sharedWorkspace().notificationCenter();
-    // Al abrirse una app: ¿es Pizarra? El aviso «va a abrirse» llega antes de
-    // que la app arranque, así nos da tiempo a soltar la tableta.
-    let for_launch = shared.clone();
-    let on_launch = RcBlock::new(move |notification: NonNull<NSNotification>| {
+    // Al pasar una app al frente: ¿es Pizarra?
+    let for_activate = shared.clone();
+    let on_activate = RcBlock::new(move |notification: NonNull<NSNotification>| {
         // SAFETY: macOS entrega un aviso válido mientras dura la llamada, y
         // la clave es una cadena constante del sistema.
         let (notification, key) = unsafe { (notification.as_ref(), NSWorkspaceApplicationKey) };
@@ -150,21 +149,17 @@ fn watch_pizarra(shared: &Arc<Shared>) {
             .userInfo()
             .and_then(|info| info.objectForKey(key))
             .and_then(|app| app.downcast::<NSRunningApplication>().ok());
-        if app.and_then(|app| app.bundleIdentifier()).is_some_and(|id| id.to_string() == sys::PIZARRA_BUNDLE_ID) {
-            for_launch.pizarra.store(true, Ordering::SeqCst);
-        }
+        for_activate.pizarra.store(app.is_some_and(|app| sys::is_pizarra(&app)), Ordering::SeqCst);
     });
-    // Al cerrarse una app: volver a mirar si Pizarra sigue abierta.
+    // Al cerrarse una app (quizá Pizarra, con el foco): volver a mirar.
     let for_quit = shared.clone();
     let on_quit = RcBlock::new(move |_: NonNull<NSNotification>| {
-        for_quit.pizarra.store(sys::pizarra_running(), Ordering::SeqCst);
+        for_quit.pizarra.store(sys::pizarra_frontmost(), Ordering::SeqCst);
     });
     // SAFETY: nombres de aviso constantes del sistema; los bloques solo usan
     // `Shared` (apto para cualquier hilo) y llamadas de solo lectura.
     unsafe {
-        for name in [NSWorkspaceWillLaunchApplicationNotification, NSWorkspaceDidLaunchApplicationNotification] {
-            let _ = center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &on_launch);
-        }
+        let _ = center.addObserverForName_object_queue_usingBlock(Some(NSWorkspaceDidActivateApplicationNotification), None, None, &on_activate);
         let _ = center.addObserverForName_object_queue_usingBlock(Some(NSWorkspaceDidTerminateApplicationNotification), None, None, &on_quit);
     }
 }
@@ -239,9 +234,11 @@ impl Tray {
             }
         }
 
-        // Una vez por segundo: Pizarra, pantallas e inicio de sesión.
+        // ¿Tiene Pizarra el foco? (por si se perdió algún aviso de macOS)
+        shared.pizarra.store(sys::pizarra_frontmost(), Ordering::SeqCst);
+
+        // Una vez por segundo: pantallas e inicio de sesión.
         if first || self.ticks.is_multiple_of(4) {
-            shared.pizarra.store(sys::pizarra_running(), Ordering::SeqCst);
             shared.set_screens(sys::screens());
             shared.login_item.store(sys::login_item_enabled(), Ordering::Relaxed);
         }

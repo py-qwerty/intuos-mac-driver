@@ -591,7 +591,7 @@ impl SettingsApp {
             row(
                 ui,
                 "Ceder la tableta a Pizarra",
-                "Mientras la app Pizarra esté abierta, el controlador suelta la tableta para que la use ella. Al cerrarla, la recupera.",
+                "Mientras la app Pizarra tenga el foco, el controlador suelta la tableta para que la use ella. Al pasar a otra app (o cerrarla), la recupera.",
                 |ui| {
                     toggle(ui, &mut cfg.yield_to_pizarra);
                 },

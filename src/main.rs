@@ -70,9 +70,9 @@ Uso: intuos-mac-driver [opciones]
     let shared = Shared::new(Config::load(), sys::screens(), no_tablet, demo);
     let trusted = demo || sys::accessibility_trusted();
     shared.trusted.store(trusted, Ordering::SeqCst);
-    // Hay que saber si Pizarra está abierta antes de arrancar el motor: si no,
-    // en el primer instante le quitaríamos la tableta.
-    shared.pizarra.store(sys::pizarra_running(), Ordering::SeqCst);
+    // Hay que saber si Pizarra tiene el foco antes de arrancar el motor: si
+    // no, en el primer instante le quitaríamos la tableta.
+    shared.pizarra.store(sys::pizarra_frontmost(), Ordering::SeqCst);
 
     // Canal por el que los lectores USB mandan los paquetes al motor.
     let (tx, rx) = mpsc::channel();

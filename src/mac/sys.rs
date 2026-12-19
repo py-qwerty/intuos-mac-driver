@@ -1,5 +1,5 @@
 //! Llamadas sueltas a macOS que necesita la aplicación: pantallas, permiso de
-//! Accesibilidad, abrir al iniciar sesión, detectar Pizarra y manejar la
+//! Accesibilidad, abrir al iniciar sesión, saber si Pizarra tiene el foco y manejar la
 //! ventana de Ajustes.
 //!
 //! Aquí está casi todo el `unsafe` de la app: son llamadas directas a las
@@ -122,19 +122,20 @@ pub fn set_login_item(enabled: bool) -> Result<(), String> {
 
 // ------------------------------------------------------------ Otras apps
 
-/// ¿Está abierta la app Pizarra? Se busca por su identificador y, por si se
-/// ha lanzado sin empaquetar, también por el nombre del ejecutable.
-pub fn pizarra_running() -> bool {
-    if NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(PIZARRA_BUNDLE_ID)).count() > 0 {
-        return true;
+/// ¿Es esta app Pizarra? Se mira su identificador y, por si se ha lanzado
+/// sin empaquetar (`cargo run`), también el nombre del ejecutable.
+pub fn is_pizarra(app: &NSRunningApplication) -> bool {
+    match app.bundleIdentifier() {
+        Some(id) => id.to_string() == PIZARRA_BUNDLE_ID,
+        None => app.executableURL().and_then(|u| u.lastPathComponent()).is_some_and(|name| name.to_string() == "pizarra"),
     }
-    NSWorkspace::sharedWorkspace().runningApplications().iter().any(|app| {
-        app.bundleIdentifier().is_none()
-            && app
-                .executableURL()
-                .and_then(|u| u.lastPathComponent())
-                .is_some_and(|name| name.to_string() == "pizarra")
-    })
+}
+
+/// ¿Está Pizarra en primer plano (es la app que tiene el foco)? Solo entonces
+/// se le cede la tableta; con el foco en otra app, la tableta sigue
+/// funcionando como siempre.
+pub fn pizarra_frontmost() -> bool {
+    NSWorkspace::sharedWorkspace().frontmostApplication().is_some_and(|app| is_pizarra(&app))
 }
 
 /// ¿Hay ya otra copia de esta app en marcha? (dos se pelearían por la tableta)

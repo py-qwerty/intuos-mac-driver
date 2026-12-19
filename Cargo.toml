@@ -55,9 +55,8 @@ windows-sys = { version = "0.61", features = [
     # Para la app (src/win/sys.rs y tray.rs):
     "Win32_Graphics_Gdi",                # pantallas (EnumDisplayMonitors)
     "Win32_Security",                    # CreateMutexW (una sola copia)
-    "Win32_System_Diagnostics_ToolHelp", # lista de procesos (¿Pizarra abierta?)
     "Win32_System_Registry",             # abrir al iniciar sesión
-    "Win32_System_Threading",            # CreateMutexW
+    "Win32_System_Threading",            # CreateMutexW, nombre del proceso con el foco (¿Pizarra?)
     "Win32_UI_HiDpi",                    # píxeles reales con zoom de pantalla
     "Win32_UI_Shell",                    # ShellExecuteW
 ] }

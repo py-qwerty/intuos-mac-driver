@@ -53,5 +53,5 @@ No hace falta dar ningún permiso, a diferencia de macOS.
 
   Girar con dos dedos no hace nada en Windows.
 - **Apps como administrador:** Windows no deja inyectar eventos en ventanas de programas abiertos «como administrador» (UIPI). Sobre esas ventanas, el lápiz y los gestos no funcionan.
-- **Pizarra:** si algún día se compila Pizarra para Windows, el controlador le cede la tableta igual que en macOS (busca el proceso `pizarra.exe`).
+- **Pizarra:** si algún día se compila Pizarra para Windows, el controlador le cede la tableta igual que en macOS mientras su ventana tenga el foco (mira si la ventana al frente es del proceso `pizarra.exe`).
 - **Al salir** la tableta recibe su modo de fábrica, pero no se reinicia su conexión USB, porque en Windows eso exige permisos de administrador.

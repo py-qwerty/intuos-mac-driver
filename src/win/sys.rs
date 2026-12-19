@@ -1,20 +1,19 @@
 //! Llamadas sueltas a Windows que necesita la aplicación: pantallas, abrir al
-//! iniciar sesión, detectar Pizarra, una sola copia abierta y la ventana de
+//! iniciar sesión, saber si Pizarra tiene el foco, una sola copia abierta y la ventana de
 //! Ajustes. Son las mismas funciones (mismos nombres) que `mac::sys`.
 //!
 //! Casi todo es `unsafe`: son llamadas directas a la API de Windows (escrita
 //! en C), y Rust no puede comprobar por nosotros que se usan bien.
 
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, GetLastError, HWND, LPARAM, RECT};
 use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
-use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
-use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::Threading::{CreateMutexW, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
 use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GWL_EXSTYLE, MONITORINFOF_PRIMARY, GetWindowLongPtrW, IsWindowVisible, LWA_ALPHA, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow,
+    FindWindowW, GWL_EXSTYLE, GetForegroundWindow, GetWindowThreadProcessId, MONITORINFOF_PRIMARY, GetWindowLongPtrW, IsWindowVisible, LWA_ALPHA, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow,
     SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow, WS_EX_LAYERED,
 };
 use windows_sys::core::BOOL;
@@ -160,35 +159,37 @@ pub fn set_login_item(enabled: bool) -> Result<(), String> {
 
 // ------------------------------------------------------------ Otras apps
 
-/// ¿Hay un proceso con este nombre de ejecutable? (sin distinguir mayúsculas)
-fn process_running(exe: &str) -> bool {
-    // SAFETY: la "foto" de procesos se recorre con una estructura del tamaño
-    // indicado y se cierra al final.
+/// ¿Es Pizarra la app de la ventana que tiene el foco? Solo entonces se le
+/// cede la tableta; con el foco en otra app, la tableta sigue funcionando
+/// como siempre.
+pub fn pizarra_frontmost() -> bool {
+    // SAFETY: el búfer y su tamaño van juntos, y el proceso abierto se
+    // cierra antes de salir.
     unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap == INVALID_HANDLE_VALUE || snap.is_null() {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() {
             return false;
         }
-        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
-        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
-        let mut found = false;
-        let mut ok = Process32FirstW(snap, &mut entry) != 0;
-        while ok {
-            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
-            if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case(exe) {
-                found = true;
-                break;
-            }
-            ok = Process32NextW(snap, &mut entry) != 0;
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return false;
         }
-        CloseHandle(snap);
-        found
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let mut path = [0u16; 1024];
+        let mut len = path.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut len) != 0;
+        CloseHandle(process);
+        ok && exe_name(&String::from_utf16_lossy(&path[..len as usize])).eq_ignore_ascii_case(PIZARRA_EXE)
     }
 }
 
-/// ¿Está abierta la app Pizarra?
-pub fn pizarra_running() -> bool {
-    process_running(PIZARRA_EXE)
+/// El nombre del ejecutable en una ruta completa (`C:\…\pizarra.exe` → `pizarra.exe`).
+fn exe_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
 /// ¿Hay ya otra copia de esta app en marcha? Se usa un "mutex con nombre":

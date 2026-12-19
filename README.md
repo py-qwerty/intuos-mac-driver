@@ -114,14 +114,14 @@ pone en su modo.
             │  Injector::post ──┼─► mac/inject.rs: Out → CGEvent ─► macOS
             └─────────▲─────────┘
                       │  Shared: ajustes, pantallas, permiso, pausa,
-                      │  «Pizarra abierta», datos en vivo (atómicos y Mutex)
+                      │  «Pizarra con el foco», datos en vivo (atómicos y Mutex)
             ┌─────────┴─────────┐
             │  hilo principal   │   main.rs, mac/tray.rs, mac/ui.rs, mac/sys.rs
             │                   │
             │  · icono y menú de la barra de menús
             │  · ventana de Ajustes (egui)
             │  · "vigilante" (4 veces por segundo): permiso de Accesibilidad,
-            │    pantallas, Pizarra, guardar ajustes, poner el menú al día
+            │    pantallas, ¿Pizarra al frente?, guardar ajustes, poner el menú al día
             └───────────────────┘
 
    + un hilo que espera Ctrl+C / kill para hacer un apagado ordenado
@@ -151,14 +151,18 @@ El protocolo USB está explicado en [`docs/protocolo.md`](docs/protocolo.md).
 Pizarra (`io.github.py-qwerty.pizarra`) es otra
 app que usa esta misma tableta, y la abre **en exclusiva**. Las dos no pueden
 tenerla a la vez, así que con «Ceder la tableta a Pizarra» activado (lo está
-por defecto):
+por defecto) se la queda la app que tiene el foco:
 
-- cuando Pizarra se abre, el controlador suelta la tableta y el menú dice
-  **«Cedida a Pizarra»**;
-- cuando Pizarra se cierra, el controlador la recupera solo.
+- cuando Pizarra pasa al frente, el controlador suelta la tableta y el menú
+  dice **«Cedida a Pizarra»**;
+- cuando cambias a otra app (o cierras Pizarra), Pizarra la suelta y el
+  controlador la recupera: la tableta sigue funcionando como siempre aunque
+  Pizarra siga abierta detrás.
 
-Se detecta con los avisos de macOS de «se ha abierto / cerrado una app» y,
-por si acaso, comprobándolo una vez por segundo. Pizarra no se ha modificado.
+El controlador se entera con el aviso de macOS «otra app ha pasado al frente»
+(`NSWorkspaceDidActivateApplicationNotification`) y, por si acaso, lo
+comprueba en cada tic del vigilante. Pizarra, por su parte, solo abre la
+tableta mientras su ventana tiene el foco.
 
 Si desactivas la opción y abres Pizarra, la que llegue segunda verá la tableta
 ocupada (el menú dirá «Tableta ocupada por otra app»).

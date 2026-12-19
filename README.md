@@ -1,0 +1,191 @@
+# Intuos Driver para macOS
+
+Controlador de **espacio de usuario** (una app normal, sin extensiones del
+sistema) para la tableta **Wacom Intuos PT S** (CTH-480, USB `056A:0302`) en
+macOS. Hace que la tableta funcione en todo el sistema:
+
+- **Lápiz** = ratón absoluto con presión (y goma), para dibujar en cualquier app.
+- **Táctil** = trackpad: mover el puntero, tocar para hacer clic, desplazarse
+  con dos dedos (con inercia), pellizcar, girar y gestos de 3 y 4 dedos.
+- **4 botones** de la tableta configurables (clic derecho, deshacer, Mission
+  Control…).
+
+Vive en la **barra de menús** (no tiene icono en el Dock) y está escrito en Rust.
+
+## Instalar
+
+Hace falta macOS 13 o posterior y tener [Rust](https://rustup.rs) instalado.
+
+```sh
+scripts/bundle.sh
+```
+
+Eso compila en modo release y crea `dist/Intuos Driver.app`. Arrástrala a
+`/Aplicaciones` (o déjala donde quieras) y ábrela. Aparecerá un icono de una
+tableta con un lápiz en la barra de menús.
+
+### Dar el permiso de Accesibilidad
+
+La primera vez se abre una ventana que lo explica. En resumen:
+
+1. Pulsa **«Abrir Ajustes del Sistema y dar el permiso»**.
+2. En *Ajustes del Sistema ▸ Privacidad y seguridad ▸ Accesibilidad*, activa
+   el interruptor de **Intuos Driver**.
+3. Vuelve a la app: en cuanto detecta el permiso, empieza a funcionar sola.
+
+¿Por qué hace falta? Porque el controlador "fabrica" movimientos del puntero,
+clics, desplazamiento y gestos para todas las apps, y macOS solo deja hacer
+eso a las apps que tú autorizas.
+
+> **Tras recompilar puede hacer falta volver a dar el permiso.** La app se
+> firma "ad-hoc" (sin certificado de desarrollador), así que macOS identifica
+> cada compilación por su contenido exacto. Si recompilas y deja de funcionar
+> (o sigue saliendo la ventana del permiso aunque el interruptor esté
+> activado), quita **Intuos Driver** de la lista de Accesibilidad con el botón
+> «−» y vuelve a añadirla. También vale este comando, que borra el permiso
+> antiguo para que la app lo pida de nuevo:
+>
+> ```sh
+> tccutil reset Accessibility io.github.py-qwerty.intuos-mac-driver
+> ```
+
+### El menú
+
+| Elemento | Qué hace |
+| --- | --- |
+| *Estado* (primera línea) | Tableta conectada · Buscando la tableta… · En pausa · Cedida a Pizarra · Tableta ocupada por otra app · Falta el permiso de Accesibilidad |
+| Pausar / Activar el controlador | En pausa la tableta vuelve a ser un ratón normal. El icono cambia a una tableta con el símbolo de pausa. |
+| Ajustes… | Abre la ventana de Ajustes. Cerrarla solo la oculta. |
+| Abrir al iniciar sesión | Arranca el controlador al encender el Mac. |
+| Dar permiso de Accesibilidad… | Solo aparece si falta el permiso. |
+| Salir | Suelta la tableta (la deja en modo ratón) y termina. |
+
+### Ajustes
+
+- **Lápiz**: pantalla a la que corresponde la tableta, mantener la proporción,
+  zona de la tableta (un dibujo que se arrastra), botones laterales, curva de
+  presión y umbral de clic.
+- **Táctil**: velocidad, aceleración, toques, desplazamiento, inercia, gestos
+  y rechazo de palma.
+- **Botones de la tableta**: qué hace cada uno, con un **detector** que
+  ilumina el botón que estás pulsando para saber cuál es cuál.
+- **General**: ceder la tableta a Pizarra, abrir al iniciar sesión, pausa.
+
+Los cambios se aplican al instante y se guardan solos en
+`~/Library/Application Support/IntuosMacDriver/config.json`. Los atajos de
+teclado a medida (`Keys`) de momento solo se pueden poner editando ese fichero.
+
+## Cómo funciona por dentro
+
+La tableta tiene dos "interfaces" USB: una para el lápiz y otra para el táctil
+y los botones. Al enchufarla está en **modo ratón** (macOS la ve como un ratón
+corriente). El controlador la pasa a **modo Wacom** para recibir coordenadas
+absolutas, presión y cada dedo por separado, lo traduce y se lo entrega a
+macOS como eventos sintéticos. Al pausar o salir la devuelve a modo ratón.
+
+```
+   Wacom Intuos PT S (USB)
+     │ interfaz 0: lápiz            │ interfaz 1: táctil y botones
+     ▼                              ▼
+┌──────────────┐              ┌──────────────┐
+│ hilo lector  │              │ hilo lector  │    mac/device.rs
+│  (hid-if0)   │              │  (hid-if1)   │    (cada lectura bloquea,
+└──────┬───────┘              └──────┬───────┘     por eso hay dos hilos)
+       │        Packet (canal mpsc)  │
+       └──────────────┬──────────────┘
+                      ▼
+            ┌───────────────────┐   cada paquete, o cada 8 ms si no llega nada
+            │   hilo "motor"    │   mac/app.rs
+            │                   │
+            │  Engine::packet ──┼─► núcleo sin macOS: protocol, pen,
+            │  Engine::tick     │   trackpad, buttons  →  lista de Out
+            │                   │
+            │  Injector::post ──┼─► mac/inject.rs: Out → CGEvent ─► macOS
+            └─────────▲─────────┘
+                      │  Shared: ajustes, pantallas, permiso, pausa,
+                      │  «Pizarra abierta», datos en vivo (atómicos y Mutex)
+            ┌─────────┴─────────┐
+            │  hilo principal   │   main.rs, mac/tray.rs, mac/ui.rs, mac/sys.rs
+            │                   │
+            │  · icono y menú de la barra de menús
+            │  · ventana de Ajustes (egui)
+            │  · "vigilante" (4 veces por segundo): permiso de Accesibilidad,
+            │    pantallas, Pizarra, guardar ajustes, poner el menú al día
+            └───────────────────┘
+
+   + un hilo que espera Ctrl+C / kill para hacer un apagado ordenado
+```
+
+Ideas clave:
+
+- **El núcleo no sabe nada de macOS.** `Engine` recibe bytes y devuelve una
+  lista de `Out` («mueve el puntero», «pulsa el botón»…). Por eso se puede
+  probar con tests y con capturas reales (`captures/`) sin tocar el sistema.
+- **Un solo sitio decide si se coge la tableta**: `Shared::should_run()`. Es
+  cierto solo si hay permiso, no hay pausa y no se está cediendo a Pizarra.
+  El motor mira ese valor en cada vuelta; cuando pasa a falso suelta todo lo
+  que estuviera pulsado (`Engine::release_all`) y devuelve la tableta a modo
+  ratón (`Control::set_wanted(false)`).
+- **Apagado ordenado.** Al salir por el menú, con ⌘Q, con Ctrl+C / `kill`, al
+  cerrar sesión o si el programa falla, se llama a `Shared::shutdown()`: suelta
+  los botones, guarda los ajustes y deja la tableta en modo ratón. Así no hay
+  que desenchufarla para que vuelva a funcionar.
+- **La pantalla del lápiz** sale de `CGGetActiveDisplayList` y se vuelve a
+  calcular cada segundo, por si conectas o mueves un monitor.
+
+El protocolo USB está explicado en [`docs/protocolo.md`](docs/protocolo.md).
+
+## Convivencia con Pizarra
+
+Pizarra (`io.github.py-qwerty.pizarra`) es otra
+app que usa esta misma tableta, y la abre **en exclusiva**. Las dos no pueden
+tenerla a la vez, así que con «Ceder la tableta a Pizarra» activado (lo está
+por defecto):
+
+- cuando Pizarra se abre, el controlador suelta la tableta y el menú dice
+  **«Cedida a Pizarra»**;
+- cuando Pizarra se cierra, el controlador la recupera solo.
+
+Se detecta con los avisos de macOS de «se ha abierto / cerrado una app» y,
+por si acaso, comprobándolo una vez por segundo. Pizarra no se ha modificado.
+
+Si desactivas la opción y abres Pizarra, la que llegue segunda verá la tableta
+ocupada (el menú dirá «Tableta ocupada por otra app»).
+
+## Desarrollo
+
+```sh
+cargo test                       # tests del núcleo
+cargo run -- --demo --ajustes    # ver la ventana de Ajustes sin tocar la tableta
+cargo run -- --help              # todas las opciones
+```
+
+- `--sin-tableta`: no abre la tableta ni manda eventos.
+- `--demo`: lo mismo y, además, no exige el permiso de Accesibilidad.
+- `--ajustes`: abre la ventana de Ajustes al arrancar.
+
+Con `cargo run` el permiso de Accesibilidad se le pide a la app desde la que
+lo lanzas (Terminal, tu editor…), y «Abrir al iniciar sesión» no está
+disponible: para eso hace falta el `.app`.
+
+## Limitaciones
+
+- Solo se ha hecho para la **Intuos PT S (CTH-480)**. Otros modelos usan otros
+  identificadores y, a veces, otro protocolo.
+- No puede funcionar a la vez que el controlador oficial de Wacom ni que otra
+  app que abra la tableta en exclusiva.
+- Los eventos son sintéticos: funcionan en las apps, pero no en sitios
+  protegidos por macOS (la ventana de inicio de sesión, los diálogos de
+  contraseña del sistema).
+- La acción «Pausar / reanudar el controlador» puesta en un botón de la
+  tableta sirve para **pausar**; para reanudar hay que usar el menú, porque en
+  pausa la tableta está en modo ratón y sus botones no llegan al controlador.
+- Sin certificado de desarrollador, el permiso de Accesibilidad hay que
+  volver a darlo tras cada recompilación (ver arriba).
+- Si el programa muere de golpe (`kill -9`, un corte de luz), no le da tiempo
+  a devolver la tableta a modo ratón: desenchúfala y vuelve a enchufarla, o
+  abre y cierra el controlador.
+
+## Licencia
+
+MIT. Ver [`LICENSE`](LICENSE).

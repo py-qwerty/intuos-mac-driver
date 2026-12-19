@@ -81,7 +81,12 @@ La tableta tiene dos "interfaces" USB: una para el lápiz y otra para el táctil
 y los botones. Al enchufarla está en **modo ratón** (macOS la ve como un ratón
 corriente). El controlador la pasa a **modo Wacom** para recibir coordenadas
 absolutas, presión y cada dedo por separado, lo traduce y se lo entrega a
-macOS como eventos sintéticos. Al pausar o salir la devuelve a modo ratón.
+macOS como eventos sintéticos. Al pausar o salir la deja **como recién
+enchufada**: le manda el modo de fábrica (feature report `02 01`) y pide a macOS
+que reinicie su conexión USB (`USBDeviceReEnumerate`, en `src/mac/usb_reset.c`),
+que es lo mismo que desenchufarla y volver a enchufarla, pero por software y sin
+permisos de administrador. Cuando la cede a Pizarra no la reinicia: Pizarra la
+pone en su modo.
 
 ```
    Wacom Intuos PT S (USB)

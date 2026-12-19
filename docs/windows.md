@@ -2,13 +2,23 @@
 
 Es el mismo controlador que en macOS, compilado para Windows. El lápiz funciona como un lápiz de Windows con presión. El táctil funciona como un touchpad con gestos, y los 4 botones de la tableta se pueden configurar. El código de los gestos es el mismo en los dos sistemas. Solo cambia la parte que habla con el sistema, que está en `src/win/` (en macOS, `src/mac/`).
 
-## Instalar
+## Compilar e instalar (en el propio Windows)
 
-1. Descarga `Intuos-Driver-Windows.zip`. Lo genera GitHub Actions: pestaña **Actions** → la última ejecución → **Artifacts**.
-2. Descomprímelo donde quieras, por ejemplo en `Documentos\Intuos Driver`.
-3. Abre `Intuos Driver.exe`.
-   - Windows SmartScreen puede avisar de que es un programa sin firmar. Pulsa «Más información» → «Ejecutar de todas formas».
-4. Aparece un icono en la **bandeja del sistema**, junto al reloj. Si no lo ves, puede estar escondido dentro de la flecha «^». Con el botón derecho se abre el menú: pausar, Ajustes, abrir al iniciar sesión y salir.
+1. Instala las **Build Tools de Visual Studio** con la carga «Desarrollo para el escritorio con C++». Rust las usa para enlazar.
+2. Instala **Rust** desde <https://rustup.rs> con las opciones por defecto.
+3. Descarga el proyecto. Puede ser con `git clone https://github.com/py-qwerty/intuos-mac-driver` o con el botón «Code → Download ZIP» de GitHub.
+4. En una terminal (PowerShell), dentro de la carpeta del proyecto:
+
+   ```powershell
+   cargo test
+   cargo build --release
+   powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
+   ```
+
+   Queda `dist/Intuos Driver/Intuos Driver.exe` (y el mismo contenido en `dist/Intuos-Driver-Windows.zip`).
+5. Abre `Intuos Driver.exe`. Aparece un icono en la **bandeja del sistema**, junto al reloj; si no lo ves, puede estar dentro de la flecha «^». Con el botón derecho se abre el menú: pausar, Ajustes, abrir al iniciar sesión y salir.
+
+Para ver mensajes de error mientras pruebas, ejecuta la versión de depuración desde la terminal: `cargo run`. Esa versión sí muestra la consola.
 
 No hace falta dar ningún permiso, a diferencia de macOS.
 

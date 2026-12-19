@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 use crate::config::{Config, ScreenChoice};
 use crate::engine::Engine;
 use crate::geometry::Rect;
-use crate::mac::device::{Control, Packet, Status};
-use crate::mac::inject::Injector;
+use crate::app::device::{Control, Packet, Status};
+use crate::platform::Injector;
 use crate::output::{Action, Out};
 use crate::protocol::{self, Contacts};
 

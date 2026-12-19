@@ -16,7 +16,7 @@ use objc2_foundation::{NSBundle, NSDictionary, NSNumber, NSString, NSURL};
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use crate::geometry::Rect;
-use crate::mac::app::Screens;
+use crate::app::state::Screens;
 
 /// Identificador de la app Pizarra (del otro proyecto).
 pub const PIZARRA_BUNDLE_ID: &str = "io.github.py-qwerty.pizarra";
@@ -136,16 +136,36 @@ pub fn already_running() -> bool {
     NSRunningApplication::runningApplicationsWithBundleIdentifier(&id).count() > 1
 }
 
-// ------------------------------------------------------ Ventana de Ajustes
+// ------------------------------------------------------------ USB
 
-fn settings_window(mtm: MainThreadMarker) -> Option<Retained<NSWindow>> {
+unsafe extern "C" {
+    /// En `usb_reset.c` (se compila con `build.rs`).
+    fn intuos_usb_reenumerate(vid: i32, pid: i32) -> i32;
+}
+
+/// Reinicia la conexión USB del dispositivo (como desenchufarlo y volver a
+/// enchufarlo). Devuelve si ha ido bien.
+pub fn reset_usb(vid: u16, pid: u16) -> bool {
+    // SAFETY: función C sin estado compartido; solo usa IOKit.
+    unsafe { intuos_usb_reenumerate(vid as i32, pid as i32) == 0 }
+}
+
+// ------------------------------------------------------ Ventana de Ajustes
+//
+// Estas funciones solo hacen algo desde el hilo principal (AppKit lo exige);
+// desde otro hilo no hacen nada.
+
+fn settings_window() -> Option<Retained<NSWindow>> {
+    let mtm = MainThreadMarker::new()?;
     NSApplication::sharedApplication(mtm).windows().iter().find(|w| w.title().to_string() == WINDOW_TITLE)
 }
 
 /// Trae la ventana de Ajustes al frente. Se hace con AppKit directamente
 /// porque, mientras la ventana está oculta, egui no dibuja.
-pub fn show_settings_window(mtm: MainThreadMarker) {
-    if let Some(window) = settings_window(mtm) {
+pub fn show_settings_window() {
+    if let Some(window) = settings_window()
+        && let Some(mtm) = MainThreadMarker::new()
+    {
         // La app no tiene icono en el Dock: hay que activarla a mano para
         // que la ventana no salga detrás de las demás.
         NSApplication::sharedApplication(mtm).activate();
@@ -154,8 +174,8 @@ pub fn show_settings_window(mtm: MainThreadMarker) {
 }
 
 /// Oculta la ventana de Ajustes (la app sigue en la barra de menús).
-pub fn hide_settings_window(mtm: MainThreadMarker) {
-    if let Some(window) = settings_window(mtm) {
+pub fn hide_settings_window() {
+    if let Some(window) = settings_window() {
         window.orderOut(None);
     }
 }
@@ -164,13 +184,13 @@ pub fn hide_settings_window(mtm: MainThreadMarker) {
 /// vea un destello al arrancar con la ventana oculta: eframe siempre enseña
 /// la ventana tras pintar el primer fotograma, así que se arranca
 /// transparente y se oculta justo después.
-pub fn set_settings_window_alpha(mtm: MainThreadMarker, alpha: f64) {
-    if let Some(window) = settings_window(mtm) {
+pub fn set_settings_window_alpha(alpha: f64) {
+    if let Some(window) = settings_window() {
         window.setAlphaValue(alpha);
     }
 }
 
 /// ¿Está la ventana de Ajustes a la vista?
-pub fn settings_window_visible(mtm: MainThreadMarker) -> bool {
-    settings_window(mtm).is_some_and(|w| w.isVisible())
+pub fn settings_window_visible() -> bool {
+    settings_window().is_some_and(|w| w.isVisible())
 }

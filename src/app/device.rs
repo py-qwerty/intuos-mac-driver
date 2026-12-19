@@ -126,10 +126,6 @@ fn open(iface: i32) -> Result<hidapi::HidDevice, bool> {
     info.open_device(&api).map_err(|_| true) // conectada pero ocupada
 }
 
-unsafe extern "C" {
-    fn intuos_usb_reenumerate(vid: i32, pid: i32) -> i32;
-}
-
 /// Deja la tableta como recién enchufada: le manda el modo de fábrica y
 /// reinicia su conexión USB (como desenchufarla y enchufarla, pero por
 /// software). Solo se debe llamar cuando nadie la tiene abierta.
@@ -137,8 +133,7 @@ pub fn restore_mouse_mode() -> bool {
     if let Ok(dev) = open(PEN_INTERFACE) {
         let _ = dev.send_feature_report(&MODE_MOUSE);
     }
-    // SAFETY: función C sin estado compartido; solo usa IOKit.
-    unsafe { intuos_usb_reenumerate(WACOM_VID as i32, INTUOS_PT_S_PID as i32) == 0 }
+    crate::platform::sys::reset_usb(WACOM_VID, INTUOS_PT_S_PID)
 }
 
 fn reader(iface: i32, c: Arc<Control>, tx: Sender<Packet>) {

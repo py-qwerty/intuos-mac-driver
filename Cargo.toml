@@ -19,6 +19,14 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 dirs = "7.0.0"
 
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+# Ventana de Ajustes (la misma versión de egui que usa Pizarra).
+eframe = "0.38.1"
+# Icono y menú de la barra de menús (macOS) o de la bandeja (Windows).
+tray-icon = "0.28.0"
+# Solo para generar el icono de la app (ya lo trae eframe por dentro).
+png = "0.18.1"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
@@ -28,17 +36,25 @@ objc2-core-graphics = "0.3.2"
 block2 = "0.6"
 # Abrir al iniciar sesión (SMAppService).
 objc2-service-management = "0.3.2"
-# Ventana de Ajustes (la misma versión de egui que usa Pizarra).
-eframe = "0.38.1"
 # Solo para pedirle a la ventana que no ponga icono en el Dock (es la misma
 # versión que ya usa eframe por dentro).
 winit = { version = "0.30", default-features = false }
-# Icono y menú de la barra de menús.
-tray-icon = "0.28.0"
 # Salir limpiamente con SIGINT / SIGTERM (soltar la tableta).
 signal-hook = "0.4.6"
-# Solo para generar el icono de la app (ya lo trae eframe por dentro).
-png = "0.18.1"
+
+[target.'cfg(windows)'.dependencies]
+# API de Windows (crate oficial de Microsoft). Las "features" eligen qué
+# partes de la API se compilan.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+] }
 
 [profile.release]
 lto = "thin"

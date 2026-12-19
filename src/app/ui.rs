@@ -15,11 +15,10 @@ use std::sync::atomic::Ordering;
 use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Layout, Pos2, Rect as ERect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
-use objc2::MainThreadMarker;
 
 use crate::config::{Area, Config, PalmSide, ScreenChoice, ThreeFinger};
-use crate::mac::app::{Screens, Shared, State};
-use crate::mac::{sys, tray};
+use crate::app::state::{Screens, Shared, State};
+use crate::platform::{sys, tray};
 use crate::output::Action;
 use crate::pen::Pen;
 use crate::protocol::{PEN_MAX_X, PEN_MAX_Y};
@@ -72,8 +71,8 @@ impl SettingsApp {
         // eframe enseña la ventana en cuanto pinta el primer fotograma. Para
         // arrancar oculta sin que se vea un destello, se hace transparente
         // ahora y se oculta de verdad en el segundo fotograma (ver `ui`).
-        if start_hidden && let Some(mtm) = MainThreadMarker::new() {
-            sys::set_settings_window_alpha(mtm, 0.0);
+        if start_hidden {
+            sys::set_settings_window_alpha(0.0);
         }
         // Un poco más de aire y letra algo mayor que la de egui por defecto
         // (se aplica tanto al tema claro como al oscuro; el tema sigue al del sistema).
@@ -97,14 +96,12 @@ impl eframe::App for SettingsApp {
         if self.frames < 2 {
             if self.frames == 0 {
                 ctx.request_repaint(); // que haya un segundo fotograma enseguida
-            } else if let Some(mtm) = MainThreadMarker::new() {
-                if self.start_hidden {
-                    sys::hide_settings_window(mtm);
-                    sys::set_settings_window_alpha(mtm, 1.0);
-                    self.shared.window_visible.store(false, Ordering::Relaxed);
-                } else {
-                    tray::open_settings(&self.shared, mtm);
-                }
+            } else if self.start_hidden {
+                sys::hide_settings_window();
+                sys::set_settings_window_alpha(1.0);
+                self.shared.window_visible.store(false, Ordering::Relaxed);
+            } else {
+                tray::open_settings(&self.shared);
             }
             self.frames += 1;
         }
@@ -601,10 +598,8 @@ impl SettingsApp {
             );
             row(ui, "Abrir al iniciar sesión", "Arranca el controlador solo al encender el Mac.", |ui| {
                 let mut on = self.shared.login_item.load(Ordering::Relaxed);
-                if toggle(ui, &mut on).changed()
-                    && let Some(mtm) = MainThreadMarker::new()
-                {
-                    tray::toggle_login_item(&self.shared, mtm);
+                if toggle(ui, &mut on).changed() {
+                    tray::toggle_login_item(&self.shared);
                 }
                 if !sys::is_bundled() {
                     ui.label(RichText::new("Solo disponible en la app empaquetada.").weak());

@@ -1,27 +1,32 @@
-//! Intuos Driver: la aplicación de la barra de menús.
+//! Intuos Driver: la aplicación de la barra de menús (macOS) o de la bandeja
+//! del sistema (Windows).
 //!
 //! Aquí solo se arranca todo; el trabajo está en la biblioteca (`intuos`):
-//! - `intuos::mac::app`: estado compartido e hilo del motor;
-//! - `intuos::mac::tray`: icono y menú de la barra;
-//! - `intuos::mac::ui`: ventana de Ajustes.
+//! - `intuos::app::state`: estado compartido e hilo del motor;
+//! - `intuos::app::ui`: ventana de Ajustes;
+//! - `intuos::platform::tray`: icono y menú (barra de menús o bandeja).
 
-#[cfg(not(target_os = "macos"))]
+// En Windows, que no se abra una ventana negra de consola junto a la app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn main() {
-    eprintln!("Este controlador solo funciona en macOS.");
+    eprintln!("Este controlador solo funciona en macOS y Windows.");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn main() -> eframe::Result {
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
 
     use eframe::egui;
     use intuos::config::Config;
-    use intuos::mac::app::{self, Shared};
-    use intuos::mac::{device, icon, sys, tray, ui};
+    use intuos::app::state::{self, Shared};
+    use intuos::app::{device, icon, ui};
+    use intuos::platform::{sys, tray};
 
     const HELP: &str = "\
-Intuos Driver: controlador de la Wacom Intuos PT S para macOS.
+Intuos Driver: controlador de la Wacom Intuos PT S para macOS y Windows.
 
 Uso: intuos-mac-driver [opciones]
 
@@ -69,12 +74,13 @@ Uso: intuos-mac-driver [opciones]
 
     // Canal por el que los lectores USB mandan los paquetes al motor.
     let (tx, rx) = mpsc::channel();
-    app::start_engine(shared.clone(), rx);
+    state::start_engine(shared.clone(), rx);
     if !no_tablet {
         device::start(shared.control.clone(), tx.clone());
     }
 
     // Ctrl+C o `kill`: apagado ordenado (devolver la tableta a modo ratón).
+    #[cfg(unix)]
     {
         use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
         let shared = shared.clone();
@@ -109,6 +115,7 @@ Uso: intuos-mac-driver [opciones]
             .with_min_inner_size([780.0, 520.0]),
         // App "accesoria": sin icono en el Dock (también lo dice el
         // Info.plist del .app con LSUIElement; esto vale para `cargo run`).
+        #[cfg(target_os = "macos")]
         event_loop_builder: Some(Box::new(|builder| {
             use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
             builder.with_activation_policy(ActivationPolicy::Accessory);
@@ -128,8 +135,7 @@ Uso: intuos-mac-driver [opciones]
             // Guardar el contexto de egui para poder pedir repintados desde
             // otros hilos (p. ej. el motor, cuando se pulsa un botón).
             let _ = for_ui.ctx.set(cc.egui_ctx.clone());
-            let mtm = objc2::MainThreadMarker::new().expect("la interfaz arranca en el hilo principal");
-            tray::install(for_ui.clone(), mtm)?;
+            tray::install(for_ui.clone())?;
             Ok(Box::new(ui::SettingsApp::new(for_ui, &cc.egui_ctx, start_hidden)))
         }),
     );

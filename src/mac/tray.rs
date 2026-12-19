@@ -21,8 +21,9 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSTimer};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-use crate::mac::app::{Shared, State};
-use crate::mac::{icon, sys};
+use crate::app::state::{Shared, State};
+use crate::app::icon;
+use crate::mac::sys;
 
 /// Cada cuánto se ejecuta el vigilante (segundos).
 const TICK_SECS: f64 = 0.25;
@@ -57,7 +58,8 @@ fn tray_image(paused: bool) -> Option<Icon> {
 
 /// Crea el icono, el menú, el temporizador y los avisos de apagado. Hay que
 /// llamarla desde el hilo principal cuando la app ya ha arrancado.
-pub fn install(shared: Arc<Shared>, mtm: MainThreadMarker) -> Result<(), String> {
+pub fn install(shared: Arc<Shared>) -> Result<(), String> {
+    MainThreadMarker::new().ok_or("el icono se crea en el hilo principal")?;
     let status = MenuItem::with_id("status", State::Searching.label(), false, None);
     let pause = MenuItem::with_id("pause", "Pausar el controlador", true, None);
     let settings = MenuItem::with_id("settings", "Ajustes…", true, None);
@@ -91,18 +93,16 @@ pub fn install(shared: Arc<Shared>, mtm: MainThreadMarker) -> Result<(), String>
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| on_menu(&for_menu, event.id().as_ref()))));
 
     let mut tray = Tray { shared: shared.clone(), icon, menu, status, pause, login, permission, permission_shown: false, drawn: None, ticks: 0 };
-    tray.tick(mtm);
+    tray.tick();
     TRAY.with_borrow_mut(|slot| *slot = Some(tray));
 
     // El temporizador: lo guarda el propio bucle de eventos de la app.
     let block = RcBlock::new(move |_: NonNull<NSTimer>| {
-        if let Some(mtm) = MainThreadMarker::new() {
-            TRAY.with_borrow_mut(|tray| {
-                if let Some(tray) = tray {
-                    tray.tick(mtm);
-                }
-            });
-        }
+        TRAY.with_borrow_mut(|tray| {
+            if let Some(tray) = tray {
+                tray.tick();
+            }
+        });
     });
     // SAFETY: el bloque no captura nada que no pueda vivir para siempre, y el
     // temporizador se ejecuta en este mismo hilo (el principal).
@@ -171,16 +171,13 @@ fn watch_pizarra(shared: &Arc<Shared>) {
 
 /// Se ha elegido un elemento del menú.
 fn on_menu(shared: &Arc<Shared>, id: &str) {
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
     match id {
         "pause" => shared.set_paused(!shared.paused()),
-        "settings" => open_settings(shared, mtm),
-        "login" => toggle_login_item(shared, mtm),
+        "settings" => open_settings(shared),
+        "login" => toggle_login_item(shared),
         "permission" => {
             sys::request_accessibility();
-            open_settings(shared, mtm);
+            open_settings(shared);
         }
         "quit" => {
             shared.shutdown();
@@ -192,19 +189,19 @@ fn on_menu(shared: &Arc<Shared>, id: &str) {
 }
 
 /// Enseña la ventana de Ajustes.
-pub fn open_settings(shared: &Shared, mtm: MainThreadMarker) {
-    sys::show_settings_window(mtm);
+pub fn open_settings(shared: &Shared) {
+    sys::show_settings_window();
     shared.window_visible.store(true, Ordering::Relaxed);
     shared.repaint();
 }
 
 /// Cambia «Abrir al iniciar sesión». Si macOS no deja, se explica en la
 /// ventana de Ajustes.
-pub fn toggle_login_item(shared: &Shared, mtm: MainThreadMarker) {
+pub fn toggle_login_item(shared: &Shared) {
     let wanted = !shared.login_item.load(Ordering::Relaxed);
     if let Err(message) = sys::set_login_item(wanted) {
         *shared.notice.lock().unwrap() = Some(format!("No se ha podido cambiar «Abrir al iniciar sesión». {message}"));
-        open_settings(shared, mtm);
+        open_settings(shared);
     }
     shared.login_item.store(sys::login_item_enabled(), Ordering::Relaxed);
 }
@@ -224,7 +221,7 @@ pub fn refresh() {
 
 impl Tray {
     /// Un tic del vigilante.
-    fn tick(&mut self, mtm: MainThreadMarker) {
+    fn tick(&mut self) {
         let shared = self.shared.clone();
         let first = self.ticks == 0;
         self.ticks += 1;
@@ -238,7 +235,7 @@ impl Tray {
             shared.trusted.store(now, Ordering::SeqCst);
             if was && !now {
                 // Lo han quitado: enseñar la ventana que lo explica.
-                open_settings(&shared, mtm);
+                open_settings(&shared);
             }
         }
 
@@ -253,7 +250,7 @@ impl Tray {
         self.redraw();
 
         // Mantener al día la ventana (estado, detector de botones…).
-        shared.window_visible.store(sys::settings_window_visible(mtm), Ordering::Relaxed);
+        shared.window_visible.store(sys::settings_window_visible(), Ordering::Relaxed);
         shared.repaint();
     }
 

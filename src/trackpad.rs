@@ -362,10 +362,10 @@ impl Trackpad {
         }
         let palms: Vec<P> = self.palms.iter().filter_map(|k| all.get(k)).map(P::of).collect();
         for (k, p) in now {
-            if palms.iter().any(|q| p.sub(*q).len() < NEAR_PALM) {
-                if let Some(tr) = self.tracks.get_mut(k) {
-                    tr.near_palm = true;
-                }
+            if palms.iter().any(|q| p.sub(*q).len() < NEAR_PALM)
+                && let Some(tr) = self.tracks.get_mut(k)
+            {
+                tr.near_palm = true;
             }
         }
     }

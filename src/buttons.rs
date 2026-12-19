@@ -26,10 +26,10 @@ impl Buttons {
     pub fn update(&mut self, mask: u8, out: &mut Vec<Out>) {
         self.last_mask = mask;
         let changed = mask ^ self.state;
-        for i in 0..4 {
+        for (i, action) in self.actions.iter().enumerate() {
             let bit = 1u8 << i;
-            if changed & bit != 0 && self.actions[i] != Action::Nothing {
-                out.push(Out::Action { action: self.actions[i], down: mask & bit != 0 });
+            if changed & bit != 0 && *action != Action::Nothing {
+                out.push(Out::Action { action: *action, down: mask & bit != 0 });
             }
         }
         self.state = mask;

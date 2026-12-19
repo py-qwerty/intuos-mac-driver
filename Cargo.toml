@@ -40,6 +40,18 @@ signal-hook = "0.4.6"
 # Solo para generar el icono de la app (ya lo trae eframe por dentro).
 png = "0.18.1"
 
+[target.'cfg(windows)'.dependencies]
+# Enlaces oficiales de Microsoft a la API de Windows, en su versión "cruda"
+# (solo declaraciones, sin envoltorios). Cada "feature" activa una parte:
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",                  # POINT, BOOL…
+    "Win32_System_LibraryLoader",        # GetModuleHandleW, GetProcAddress
+    "Win32_UI_Controls",                 # POINTER_TYPE_INFO, HSYNTHETICPOINTERDEVICE
+    "Win32_UI_Input_KeyboardAndMouse",   # SendInput, INPUT, VK_…
+    "Win32_UI_Input_Pointer",            # POINTER_INFO, POINTER_PEN_INFO, POINTER_FLAG_…
+    "Win32_UI_WindowsAndMessaging",      # GetCursorPos, GetSystemMetrics, PT_PEN, PEN_FLAG_…
+] }
+
 [profile.release]
 lto = "thin"
 

@@ -1,4 +1,4 @@
-# Intuos Driver para macOS
+# Intuos Driver para macOS y Windows
 
 Controlador de **espacio de usuario** (una app normal, sin extensiones del
 sistema) para la tableta **Wacom Intuos PT S** (CTH-480, USB `056A:0302`) en
@@ -11,6 +11,12 @@ macOS. Hace que la tableta funcione en todo el sistema:
   Control…).
 
 Vive en la **barra de menús** (no tiene icono en el Dock) y está escrito en Rust.
+
+> **¿Windows 11?** El mismo controlador funciona también en Windows, con un icono
+> en la bandeja del sistema. Para instalarlo y probarlo, lee
+> [docs/windows.md](docs/windows.md). El código común (gestos, lápiz, ajustes,
+> ventana) está en `src/` y `src/app/`; lo de cada sistema, en `src/mac/` y
+> `src/win/`.
 
 ## Instalar
 

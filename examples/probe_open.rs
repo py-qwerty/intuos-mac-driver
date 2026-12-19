@@ -3,6 +3,8 @@
 fn main() {
     let api = hidapi::HidApi::new().unwrap();
     for excl in [false, true] {
+        // Solo macOS abre en exclusiva; en Windows se comparte siempre.
+        #[cfg(target_os = "macos")]
         api.set_open_exclusive(excl);
         for iface in [0, 1] {
             let info = api.device_list().find(|d| d.vendor_id() == 0x056A && d.product_id() == 0x0302 && d.interface_number() == iface).cloned();

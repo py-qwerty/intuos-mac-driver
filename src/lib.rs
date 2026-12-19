@@ -21,3 +21,10 @@ pub mod mac;
 pub mod platform;
 #[cfg(windows)]
 pub mod win;
+
+// La lógica del inyector de Windows no usa nada de Windows: se compila
+// también aquí para que sus tests se ejecuten en el Mac.
+#[cfg(all(test, not(windows)))]
+#[path = "win/inject.rs"]
+#[allow(dead_code, unused_imports)]
+mod win_inject;

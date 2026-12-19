@@ -339,7 +339,7 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
             outs.extend(engine.tick(now));
         }
 
-        // 5. Mandar el resultado a macOS. La pausa la gestiona la app.
+        // 5. Mandar el resultado al sistema. La pausa la gestiona la app.
         for out in &outs {
             match out {
                 Out::Action { action: Action::TogglePause, down } => {
@@ -350,6 +350,10 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
                 other => injector.post(other),
             }
         }
+        // En Windows, un lápiz inyectado que deja de actualizarse se da por
+        // perdido: el inyector reenvía su último estado de vez en cuando.
+        #[cfg(windows)]
+        injector.keep_alive();
 
         // 6. Datos en vivo para la ventana de Ajustes.
         let live = (

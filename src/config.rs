@@ -129,7 +129,8 @@ pub struct TouchConfig {
     pub scroll_speed: f32,
     /// Inercia al soltar el scroll.
     pub momentum: bool,
-    /// Rozamiento de la inercia: fracción de velocidad que se pierde por segundo (0..1).
+    /// Inercia: fracción de la velocidad que se conserva cada 1/60 s
+    /// (0,90 = frena enseguida; 0,98 = desliza mucho).
     pub friction: f32,
     pub pinch_zoom: bool,
     pub rotate: bool,
@@ -155,7 +156,7 @@ impl Default for TouchConfig {
             natural_scroll: true,
             scroll_speed: 1.0,
             momentum: true,
-            friction: 0.94,
+            friction: 0.95,
             pinch_zoom: true,
             rotate: true,
             three_finger: ThreeFinger::Spaces,

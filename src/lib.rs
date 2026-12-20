@@ -11,6 +11,8 @@ pub mod engine;
 pub mod geometry;
 pub mod output;
 #[cfg(any(windows, test))]
+pub mod icons;
+#[cfg(any(windows, test))]
 pub mod paint;
 pub mod pen;
 pub mod protocol;

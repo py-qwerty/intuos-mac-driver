@@ -19,11 +19,12 @@ use crate::annotate::{
     Tool, ToolbarButton, arrow_head, dark_halo, laser_alpha,
 };
 use crate::geometry::Rect;
+use crate::icons::{self, Icon};
 
 /// Grosor del marco que indica que el modo está activo.
 const BORDER: f64 = 4.0;
-
-type Point = (f64, f64);
+/// Tamaño de los iconos de la barra.
+const ICON_SIZE: f64 = 20.0;
 const SPOTLIGHT_DARK: f32 = 0.55;
 const HIGHLIGHTER_ALPHA: f32 = 0.35;
 
@@ -376,87 +377,29 @@ impl Canvas<'_> {
         }
     }
 
-    /// Iconos de la barra, dibujados en una caja de 20 × 20 centrada en (cx, cy).
+    /// Icono de la barra (de Lucide, ver `crate::icons`), en una caja de
+    /// 20 × 20 centrada en (cx, cy).
     fn icon(&mut self, b: ToolbarButton, cx: f64, cy: f64, color: Color) {
-        let s = self.s;
-        let p = |u: f64, v: f64| (cx + u * s, cy + v * s);
-        let line = |w: f64| round(w * s);
-        let mut strokes: Vec<(Vec<Point>, bool, Stroke)> = Vec::new();
-        let mut fills: Vec<Path> = Vec::new();
-        match b {
-            ToolbarButton::Tool(Tool::Pen) => {
-                strokes.push((vec![p(-4.0, 4.0), p(6.0, -6.0)], false, Stroke { width: (3.6 * s) as f32, ..Stroke::default() }));
-                fills.extend(polyline(&[p(-8.0, 8.0), p(-6.3, 3.0), p(-3.0, 6.3)], true));
-            }
-            ToolbarButton::Tool(Tool::Highlighter) => {
-                strokes.push((vec![p(-2.0, 3.0), p(6.0, -5.0)], false, Stroke { width: (6.0 * s) as f32, ..Stroke::default() }));
-                strokes.push((vec![p(-6.0, 6.5), p(-3.0, 3.5)], false, line(2.5)));
-                strokes.push((vec![p(-8.0, 9.0), p(8.0, 9.0)], false, line(1.6)));
-            }
-            ToolbarButton::Tool(Tool::Laser) => {
-                fills.extend(circle(cx, cy, 2.8 * s));
-                for k in 0..8 {
-                    let a = f64::from(k) * std::f64::consts::FRAC_PI_4;
-                    strokes.push((vec![p(5.0 * a.cos(), 5.0 * a.sin()), p(8.5 * a.cos(), 8.5 * a.sin())], false, line(1.6)));
-                }
-            }
-            ToolbarButton::Tool(Tool::Arrow) => {
-                strokes.push((vec![p(-7.0, 7.0), p(4.0, -4.0)], false, line(2.0)));
-                fills.extend(polyline(&[p(8.0, -8.0), p(0.5, -6.0), p(6.0, -0.5)], true));
-            }
-            ToolbarButton::Tool(Tool::Rect) => {
-                if let Some(r) = rounded(cx - 8.0 * s, cy - 6.0 * s, 16.0 * s, 12.0 * s, 2.0 * s) {
-                    let dash = Stroke { width: (1.6 * s) as f32, dash: StrokeDash::new(vec![(3.0 * s) as f32, (2.2 * s) as f32], 0.0), ..Stroke::default() };
-                    self.stroke(&r, color, &dash);
-                }
-            }
-            ToolbarButton::Spotlight => {
-                fills.extend(circle(cx, cy, 3.5 * s));
-                if let Some(ring) = circle(cx, cy, 7.5 * s) {
-                    self.stroke(&ring, color, &line(1.4));
-                }
-            }
-            ToolbarButton::Undo => {
-                let mut pb = PathBuilder::new();
-                let (a, b2, c2, d) = (p(7.0, 7.0), p(7.0, -1.0), p(4.0, -3.0), p(-1.0, -3.0));
-                pb.move_to(a.0 as f32, a.1 as f32);
-                pb.cubic_to(b2.0 as f32, b2.1 as f32, c2.0 as f32, c2.1 as f32, d.0 as f32, d.1 as f32);
-                let e = p(-6.5, -3.0);
-                pb.line_to(e.0 as f32, e.1 as f32);
-                if let Some(path) = pb.finish() {
-                    self.stroke(&path, color, &line(1.8));
-                }
-                strokes.push((vec![p(-2.5, -7.0), p(-6.5, -3.0), p(-2.5, 1.0)], false, line(1.8)));
-            }
-            ToolbarButton::Clear => {
-                strokes.push((vec![p(-7.5, -5.0), p(7.5, -5.0)], false, line(1.6)));
-                strokes.push((vec![p(-2.5, -5.0), p(-2.5, -7.5), p(2.5, -7.5), p(2.5, -5.0)], false, line(1.6)));
-                strokes.push((vec![p(-5.5, -5.0), p(-4.5, 8.0), p(4.5, 8.0), p(5.5, -5.0)], false, line(1.6)));
-                strokes.push((vec![p(-1.5, -1.5), p(-1.2, 5.0)], false, line(1.3)));
-                strokes.push((vec![p(1.5, -1.5), p(1.2, 5.0)], false, line(1.3)));
-            }
-            ToolbarButton::Capture => {
-                if let Some(body) = rounded(cx - 8.5 * s, cy - 4.5 * s, 17.0 * s, 12.0 * s, 2.5 * s) {
-                    self.stroke(&body, color, &line(1.6));
-                }
-                strokes.push((vec![p(-3.5, -4.5), p(-2.0, -7.5), p(2.0, -7.5), p(3.5, -4.5)], false, line(1.6)));
-                if let Some(lens) = circle(cx, cy + 1.5 * s, 3.2 * s) {
-                    self.stroke(&lens, color, &line(1.6));
-                }
-            }
-            ToolbarButton::Exit => {
-                strokes.push((vec![p(-6.0, -6.0), p(6.0, 6.0)], false, line(2.0)));
-                strokes.push((vec![p(6.0, -6.0), p(-6.0, 6.0)], false, line(2.0)));
-            }
-            ToolbarButton::Color(_) | ToolbarButton::Size => {}
-        }
-        for (points, close, stroke) in strokes {
-            if let Some(path) = polyline(&points, close) {
-                self.stroke(&path, color, &stroke);
-            }
-        }
-        for path in fills {
-            self.fill(&path, color);
+        let icon = match b {
+            ToolbarButton::Tool(Tool::Pen) => Icon::Pen,
+            ToolbarButton::Tool(Tool::Highlighter) => Icon::Highlighter,
+            ToolbarButton::Tool(Tool::Laser) => Icon::Laser,
+            ToolbarButton::Tool(Tool::Arrow) => Icon::Arrow,
+            ToolbarButton::Tool(Tool::Rect) => Icon::Rect,
+            ToolbarButton::Spotlight => Icon::Spotlight,
+            ToolbarButton::Undo => Icon::Undo,
+            ToolbarButton::Clear => Icon::Clear,
+            ToolbarButton::Capture => Icon::Capture,
+            ToolbarButton::Exit => Icon::Exit,
+            ToolbarButton::Color(_) | ToolbarButton::Size => return,
+        };
+        let k = ICON_SIZE * self.s / icons::BOX;
+        let half = ICON_SIZE * self.s / 2.0;
+        let t = self.t.pre_translate((cx - half) as f32, (cy - half) as f32).pre_scale(k as f32, k as f32);
+        // El grosor va en unidades de la caja de 24: la transformación lo escala.
+        let stroke = round(icons::STROKE);
+        for path in icons::paths(icon) {
+            self.pm.stroke_path(path, &paint(color), &stroke, t, None);
         }
     }
 }

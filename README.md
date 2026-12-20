@@ -256,3 +256,6 @@ disponible: para eso hace falta el `.app`.
 ## Licencia
 
 MIT. Ver [`LICENSE`](LICENSE).
+
+Los iconos de la barra de pintar en Windows son de [Lucide](https://lucide.dev)
+(licencia ISC, ver [`assets/icons/lucide/LICENSE`](assets/icons/lucide/LICENSE)).

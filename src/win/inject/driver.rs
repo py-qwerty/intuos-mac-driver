@@ -342,7 +342,7 @@ impl<B: Backend> Driver<B> {
 
     fn action(&mut self, action: Action, down: bool) {
         match action {
-            Action::Nothing | Action::TogglePause => {} // TogglePause lo gestiona la app
+            Action::Nothing | Action::TogglePause | Action::Draw => {} // TogglePause y Draw los gestiona la app
             Action::Mouse(button) => self.backend.send(&[Input::Button { button, down }]),
             // El resto se dispara al pulsar; al soltar no se hace nada.
             _ if !down => {}

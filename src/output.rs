@@ -86,6 +86,8 @@ pub enum Action {
     ZoomOut,
     /// Pausar o reanudar el controlador.
     TogglePause,
+    /// Entrar o salir del modo «pintar en pantalla» (ver `annotate`).
+    Draw,
 }
 
 /// Atajo de teclado.
@@ -102,8 +104,9 @@ pub struct Keys {
 impl Action {
     /// Todas las acciones que se pueden elegir en los menús (sin `Keys`, que se
     /// edita aparte en el JSON de ajustes).
-    pub const CHOICES: [Action; 20] = [
+    pub const CHOICES: [Action; 21] = [
         Action::Nothing,
+        Action::Draw,
         Action::Mouse(MouseButton::Left),
         Action::Mouse(MouseButton::Right),
         Action::Mouse(MouseButton::Middle),
@@ -150,7 +153,13 @@ impl Action {
             Action::ZoomIn => os("Acercar (⌘+)", "Acercar (Ctrl++)"),
             Action::ZoomOut => os("Alejar (⌘−)", "Alejar (Ctrl+−)"),
             Action::TogglePause => "Pausar / reanudar el controlador".into(),
+            Action::Draw => "Pintar en pantalla (entrar / salir)".into(),
         }
+    }
+
+    /// ¿Se puede elegir en este sistema? (pintar en pantalla aún no existe en Windows)
+    pub fn available(self) -> bool {
+        !(cfg!(windows) && self == Action::Draw)
     }
 }
 

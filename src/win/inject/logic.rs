@@ -131,7 +131,7 @@ pub fn strokes(chord: Chord) -> Vec<KeyStroke> {
 }
 
 /// Atajo de Windows de cada acción. `None` = no se manda ninguna tecla
-/// (`Nothing`, `Mouse`, `TogglePause` o un `Keys` sin traducción).
+/// (`Nothing`, `Mouse`, `TogglePause`, `Draw` o un `Keys` sin traducción).
 pub fn chord_for(action: Action) -> Option<Chord> {
     Some(match action {
         Action::Keys(k) => return keys_to_chord(k),
@@ -152,7 +152,7 @@ pub fn chord_for(action: Action) -> Option<Chord> {
         Action::SpaceLeft => Chord::win_ctrl(VK_LEFT),
         Action::SpaceRight => Chord::win_ctrl(VK_RIGHT),
         Action::NotificationCenter => Chord::win(ch('N')),
-        Action::Nothing | Action::Mouse(_) | Action::TogglePause => return None,
+        Action::Nothing | Action::Mouse(_) | Action::TogglePause | Action::Draw => return None,
     })
 }
 

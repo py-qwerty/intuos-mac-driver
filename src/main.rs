@@ -23,7 +23,7 @@ fn main() -> eframe::Result {
     use intuos::config::Config;
     use intuos::app::state::{self, Shared};
     use intuos::app::{device, icon, ui};
-    use intuos::platform::{sys, tray};
+    use intuos::platform::{overlay, sys, tray};
 
     const HELP: &str = "\
 Intuos Driver: controlador de la Wacom Intuos PT S para macOS y Windows.
@@ -138,6 +138,8 @@ Uso: intuos-mac-driver [opciones]
             // otros hilos (p. ej. el motor, cuando se pulsa un botón).
             let _ = for_ui.ctx.set(cc.egui_ctx.clone());
             tray::install(for_ui.clone())?;
+            // La ventana del modo «pintar en pantalla» (se crea al usarla).
+            overlay::install(for_ui.clone());
             Ok(Box::new(ui::SettingsApp::new(for_ui, &cc.egui_ctx, start_hidden)))
         }),
     );

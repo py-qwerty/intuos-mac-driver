@@ -28,7 +28,7 @@ use crate::mac::sys;
 /// Cada cuánto se ejecuta el vigilante (segundos).
 const TICK_SECS: f64 = 0.25;
 /// Posición en el menú del aviso «Dar permiso…» cuando hace falta.
-const PERMISSION_POSITION: usize = 5;
+const PERMISSION_POSITION: usize = 6;
 
 struct Tray {
     shared: Arc<Shared>,
@@ -36,11 +36,12 @@ struct Tray {
     menu: Menu,
     status: MenuItem,
     pause: MenuItem,
+    draw: CheckMenuItem,
     login: CheckMenuItem,
     permission: MenuItem,
     permission_shown: bool,
     /// Lo último que se pintó, para no tocar el menú si no cambia nada.
-    drawn: Option<(State, bool)>,
+    drawn: Option<(State, bool, bool)>,
     ticks: u64,
 }
 
@@ -61,6 +62,7 @@ fn tray_image(paused: bool) -> Option<Icon> {
 pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     MainThreadMarker::new().ok_or("el icono se crea en el hilo principal")?;
     let status = MenuItem::with_id("status", State::Searching.label(), false, None);
+    let draw = CheckMenuItem::with_id("draw", "Pintar en pantalla", false, false, None);
     let pause = MenuItem::with_id("pause", "Pausar el controlador", true, None);
     let settings = MenuItem::with_id("settings", "Ajustes…", true, None);
     let login = CheckMenuItem::with_id("login", "Abrir al iniciar sesión", true, false, None);
@@ -71,6 +73,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     menu.append_items(&[
         &status,
         &PredefinedMenuItem::separator(),
+        &draw,
         &pause,
         &settings,
         &login,
@@ -92,7 +95,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     let for_menu = shared.clone();
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| on_menu(&for_menu, event.id().as_ref()))));
 
-    let mut tray = Tray { shared: shared.clone(), icon, menu, status, pause, login, permission, permission_shown: false, drawn: None, ticks: 0 };
+    let mut tray = Tray { shared: shared.clone(), icon, menu, status, pause, draw, login, permission, permission_shown: false, drawn: None, ticks: 0 };
     tray.tick();
     TRAY.with_borrow_mut(|slot| *slot = Some(tray));
 
@@ -168,6 +171,7 @@ fn watch_pizarra(shared: &Arc<Shared>) {
 fn on_menu(shared: &Arc<Shared>, id: &str) {
     match id {
         "pause" => shared.set_paused(!shared.paused()),
+        "draw" => shared.toggle_drawing(),
         "settings" => open_settings(shared),
         "login" => toggle_login_item(shared),
         "permission" => {
@@ -254,17 +258,21 @@ impl Tray {
     fn redraw(&mut self) {
         let state = self.shared.state();
         let login = self.shared.login_item.load(Ordering::Relaxed);
-        if self.drawn == Some((state, login)) {
+        let drawing = self.shared.drawing();
+        if self.drawn == Some((state, login, drawing)) {
             return;
         }
         let paused = state == State::Paused;
-        if self.drawn.map(|(s, _)| s == State::Paused) != Some(paused) {
+        if self.drawn.map(|(s, ..)| s == State::Paused) != Some(paused) {
             let _ = self.icon.set_icon_templated(tray_image(paused));
         }
         self.status.set_text(state.label());
         self.pause.set_text(if paused { "Activar el controlador" } else { "Pausar el controlador" });
         let _ = self.icon.set_tooltip(Some(format!("Intuos Driver — {}", state.label())));
         self.login.set_checked(login);
+        // Pintar solo tiene sentido con la tableta funcionando (o para salir).
+        self.draw.set_checked(drawing);
+        self.draw.set_enabled(drawing || state == State::Connected);
 
         // El aviso del permiso solo aparece si falta.
         let needs_permission = state == State::NoPermission;
@@ -278,6 +286,6 @@ impl Tray {
                 self.permission_shown = needs_permission;
             }
         }
-        self.drawn = Some((state, login));
+        self.drawn = Some((state, login, drawing));
     }
 }

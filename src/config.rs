@@ -28,7 +28,8 @@ impl Default for Config {
             pen: PenConfig::default(),
             touch: TouchConfig::default(),
             buttons: [
-                Action::Mouse(MouseButton::Right),
+                // Pintar en pantalla solo existe en macOS (por ahora).
+                if cfg!(windows) { Action::Mouse(MouseButton::Right) } else { Action::Draw },
                 Action::Undo,
                 Action::MissionControl,
                 Action::ShowDesktop,

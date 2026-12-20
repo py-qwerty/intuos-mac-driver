@@ -226,10 +226,11 @@ fn choice<T: PartialEq + Copy>(ui: &mut Ui, id: &str, value: &mut T, options: &[
 
 /// Desplegable con todas las acciones posibles.
 fn action_choice(ui: &mut Ui, id: &str, value: &mut Action) {
-    let mut options: Vec<(Action, String)> = Action::CHOICES.iter().map(|a| (*a, a.label())).collect();
+    let mut options: Vec<(Action, String)> =
+        Action::CHOICES.iter().filter(|a| a.available()).map(|a| (*a, a.label())).collect();
     // Una acción puesta a mano en el fichero (p. ej. un atajo) no está en la
     // lista: se añade para no perderla.
-    if !Action::CHOICES.contains(value) {
+    if !options.iter().any(|(a, _)| a == value) {
         options.push((*value, value.label()));
     }
     choice(ui, id, value, &options);

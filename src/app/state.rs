@@ -19,11 +19,12 @@ use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::annotate::{Annotator, Ink};
 use crate::config::{Config, ScreenChoice};
 use crate::engine::Engine;
 use crate::geometry::Rect;
 use crate::app::device::{Control, Packet, Status};
-use crate::platform::Injector;
+use crate::platform::{Injector, overlay};
 use crate::output::{Action, Out};
 use crate::protocol::{self, Contacts};
 
@@ -105,6 +106,9 @@ pub struct Shared {
     quit: AtomicBool,
     engine_done: AtomicBool,
     pub live: Live,
+    /// Modo «pintar en pantalla»: si está activo y los trazos (los pinta
+    /// `platform::overlay`).
+    pub ink: Mutex<Ink>,
     /// La ventana de Ajustes está a la vista.
     pub window_visible: AtomicBool,
     /// ¿Está activado «Abrir al iniciar sesión»? (lo refresca el hilo principal)
@@ -135,6 +139,7 @@ impl Shared {
             quit: AtomicBool::new(false),
             engine_done: AtomicBool::new(false),
             live: Live::default(),
+            ink: Mutex::new(Ink::default()),
             window_visible: AtomicBool::new(false),
             login_item: AtomicBool::new(false),
             notice: Mutex::new(None),
@@ -173,6 +178,24 @@ impl Shared {
 
     pub fn set_paused(&self, paused: bool) {
         self.update_config(|c| c.paused = paused);
+    }
+
+    /// ¿Está activo el modo «pintar en pantalla»?
+    pub fn drawing(&self) -> bool {
+        self.ink.lock().unwrap().visible()
+    }
+
+    /// Entra o sale del modo «pintar en pantalla» (solo si el controlador
+    /// está funcionando: sin él no llegarían los trazos). Se puede llamar
+    /// desde cualquier hilo.
+    pub fn toggle_drawing(&self) {
+        {
+            let mut ink = self.ink.lock().unwrap();
+            if ink.visible() || self.should_run() {
+                ink.toggle();
+            }
+        }
+        overlay::wake();
     }
 
     /// Guarda los ajustes si han cambiado. Se llama cada poco desde el hilo
@@ -277,6 +300,7 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
     let mut version = shared.version.load(Ordering::SeqCst);
     let mut engine = Engine::new(cfg.clone(), shared.screens().rect_for(cfg.pen.screen));
     let mut injector = Injector::new();
+    let mut annotator = Annotator::new();
     // Copia propia de los contactos, solo para contar dedos en la ventana.
     let mut contacts = Contacts::new();
     // ¿Tenemos la tableta ahora?
@@ -316,6 +340,9 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
             if !want {
                 outs.extend(engine.release_all(now));
                 contacts.clear();
+                // Sin tableta no se puede salir del modo pintar con el botón:
+                // se sale ya (los trazos desaparecen).
+                shared.ink.lock().unwrap().set_visible(false);
             }
             shared.control.set_reset_on_release(!shared.yielding());
             shared.control.set_wanted(want);
@@ -340,7 +367,9 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
             outs.extend(engine.tick(now));
         }
 
-        // 5. Mandar el resultado al sistema. La pausa la gestiona la app.
+        // 5. Mandar el resultado al sistema. La pausa y el modo pintar los
+        //    gestiona la app; los eventos del lápiz pasan antes por el modo
+        //    pintar, que se queda con los trazos.
         for out in &outs {
             match out {
                 Out::Action { action: Action::TogglePause, down } => {
@@ -348,8 +377,22 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
                         shared.set_paused(!shared.paused());
                     }
                 }
-                other => injector.post(other),
+                Out::Action { action: Action::Draw, down } => {
+                    if *down {
+                        shared.ink.lock().unwrap().toggle();
+                    }
+                }
+                other => {
+                    let filtered = annotator.filter(other, &mut shared.ink.lock().unwrap());
+                    if let Some(o) = filtered {
+                        injector.post(&o);
+                    }
+                }
             }
+        }
+        // ¿Hay algo nuevo que pintar? Se avisa a la ventana de dibujo.
+        if shared.ink.lock().unwrap().pending {
+            overlay::wake();
         }
         // En Windows, un lápiz inyectado que deja de actualizarse se da por
         // perdido: el inyector reenvía su último estado de vez en cuando.

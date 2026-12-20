@@ -615,7 +615,7 @@ impl Injector {
 
     fn action(&mut self, action: Action, down: bool) {
         match action {
-            Action::Nothing | Action::TogglePause => {} // TogglePause lo gestiona la app
+            Action::Nothing | Action::TogglePause | Action::Draw => {} // TogglePause y Draw los gestiona la app
             Action::Mouse(button) => {
                 let p = self.pointer();
                 let clicks = if down { self.clicks.down(button, self.now(), p.x, p.y) } else { self.clicks.current(button) };

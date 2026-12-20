@@ -4,6 +4,7 @@
 //! paquetes USB y devuelve [`output::Out`], así que se prueba con tests y con
 //! capturas reales.
 
+pub mod annotate;
 pub mod buttons;
 pub mod config;
 pub mod engine;

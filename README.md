@@ -7,8 +7,10 @@ macOS. Hace que la tableta funcione en todo el sistema:
 - **Lápiz** = ratón absoluto con presión (y goma), para dibujar en cualquier app.
 - **Táctil** = trackpad: mover el puntero, tocar para hacer clic, desplazarse
   con dos dedos (con inercia), pellizcar, girar y gestos de 3 y 4 dedos.
-- **4 botones** de la tableta configurables (clic derecho, deshacer, Mission
-  Control…).
+- **4 botones** de la tableta configurables (pintar en pantalla, deshacer,
+  Mission Control…).
+- **Pintar en pantalla** (solo macOS): con el **botón 1** dibujas encima de
+  todo para señalar cosas, y con el mismo botón sales (ver más abajo).
 
 Vive en la **barra de menús** (no tiene icono en el Dock) y está escrito en Rust.
 
@@ -60,6 +62,7 @@ eso a las apps que tú autorizas.
 | Elemento | Qué hace |
 | --- | --- |
 | *Estado* (primera línea) | Tableta conectada · Buscando la tableta… · En pausa · Cedida a Pizarra · Tableta ocupada por otra app · Falta el permiso de Accesibilidad |
+| Pintar en pantalla | Entra o sale del modo pintar (lo mismo que el botón 1). |
 | Pausar / Activar el controlador | En pausa la tableta vuelve a ser un ratón normal. El icono cambia a una tableta con el símbolo de pausa. |
 | Ajustes… | Abre la ventana de Ajustes. Cerrarla solo la oculta. |
 | Abrir al iniciar sesión | Arranca el controlador al encender el Mac. |
@@ -80,6 +83,23 @@ eso a las apps que tú autorizas.
 Los cambios se aplican al instante y se guardan solos en
 `~/Library/Application Support/IntuosMacDriver/config.json`. Los atajos de
 teclado a medida (`Keys`) de momento solo se pueden poner editando ese fichero.
+
+### Pintar en pantalla
+
+Pulsa el **botón 1** de la tableta (o elige *Pintar en pantalla* en el menú):
+aparece un marco rojo alrededor de la pantalla y lo que dibujes con el lápiz
+se queda pintado en rojo **encima de todo** (apps, barra de menús, pantalla
+completa), con el grosor según la presión. Sirve para señalar cosas en una
+presentación o al compartir pantalla.
+
+- La punta **no hace clic** mientras pintas, pero el puntero sigue al lápiz.
+- Con la **goma** (el otro extremo del lápiz) borras los trazos que toques.
+- El táctil y los demás botones siguen funcionando como siempre.
+- Pulsa otra vez el **botón 1** para salir: los trazos desaparecen. También se
+  sale solo al pausar el controlador o al cedérsela a Pizarra.
+
+La acción se llama *Pintar en pantalla (entrar / salir)* en los desplegables
+de Ajustes, así que se puede poner en otro botón o en un botón del lápiz.
 
 ## Cómo funciona por dentro
 

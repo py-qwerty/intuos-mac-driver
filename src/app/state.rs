@@ -42,6 +42,15 @@ pub struct Screens {
 }
 
 impl Screens {
+    /// Pantalla en la que va la barra del modo pintar: la del lápiz o, si el
+    /// lápiz cubre todas, la principal.
+    pub fn toolbar_screen(&self, choice: ScreenChoice) -> Rect {
+        match choice {
+            ScreenChoice::All => self.main,
+            c => self.rect_for(c),
+        }
+    }
+
     /// Rectángulo que recibe el lápiz según lo elegido en Ajustes.
     pub fn rect_for(&self, choice: ScreenChoice) -> Rect {
         match choice {
@@ -127,6 +136,10 @@ pub struct Shared {
 
 impl Shared {
     pub fn new(cfg: Config, screens: Screens, no_tablet: bool, demo: bool) -> Arc<Self> {
+        let mut ink = Ink::default();
+        ink.apply_config(&cfg.draw);
+        ink.set_toolbar_screen(screens.toolbar_screen(cfg.pen.screen));
+        ink.set_scale(crate::platform::sys::ui_scale());
         Arc::new(Self {
             // Empieza sin querer la tableta: el motor la pide cuando toca.
             control: Control::new(false),
@@ -139,7 +152,7 @@ impl Shared {
             quit: AtomicBool::new(false),
             engine_done: AtomicBool::new(false),
             live: Live::default(),
-            ink: Mutex::new(Ink::default()),
+            ink: Mutex::new(ink),
             window_visible: AtomicBool::new(false),
             login_item: AtomicBool::new(false),
             notice: Mutex::new(None),
@@ -329,7 +342,16 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
             if (cfg.pen.enabled && !new.pen.enabled) || (cfg.touch.enabled && !new.touch.enabled) {
                 outs.extend(engine.release_all(now));
             }
-            engine.set_config(new.clone(), shared.screens().rect_for(new.pen.screen));
+            let screens = shared.screens();
+            engine.set_config(new.clone(), screens.rect_for(new.pen.screen));
+            {
+                let mut ink = shared.ink.lock().unwrap();
+                if new.draw != cfg.draw {
+                    ink.apply_config(&new.draw);
+                }
+                ink.set_toolbar_screen(screens.toolbar_screen(new.pen.screen));
+                ink.set_scale(crate::platform::sys::ui_scale());
+            }
             cfg = new;
         }
 
@@ -356,7 +378,9 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
         }
         was_connected = connected;
 
-        // 4. El paquete (si lo hay) y el paso del tiempo.
+        // 4. El paquete (si lo hay) y el paso del tiempo. En el modo pintar
+        //    los botones cambian de función.
+        engine.set_drawing(shared.drawing());
         if active {
             if let Some(p) = &packet {
                 outs.extend(engine.packet(p.iface, &p.data, p.t));
@@ -383,13 +407,14 @@ fn engine_loop(shared: &Shared, rx: Receiver<Packet>) {
                     }
                 }
                 other => {
-                    let filtered = annotator.filter(other, &mut shared.ink.lock().unwrap());
+                    let filtered = annotator.filter(other, &mut shared.ink.lock().unwrap(), now);
                     if let Some(o) = filtered {
                         injector.post(&o);
                     }
                 }
             }
         }
+        annotator.tick(&mut shared.ink.lock().unwrap(), now);
         // ¿Hay algo nuevo que pintar? Se avisa a la ventana de dibujo.
         if shared.ink.lock().unwrap().pending {
             overlay::wake();

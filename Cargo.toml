@@ -43,6 +43,8 @@ winit = { version = "0.30", default-features = false }
 signal-hook = "0.4.6"
 
 [target.'cfg(windows)'.dependencies]
+# Dibujo 2D en Rust puro: pinta el modo «pintar en pantalla» (src/paint.rs).
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
 # Enlaces oficiales de Microsoft a la API de Windows, en su versión "cruda"
 # (solo declaraciones, sin envoltorios). Cada "feature" activa una parte:
 windows-sys = { version = "0.61", features = [
@@ -59,6 +61,30 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Threading",            # CreateMutexW, nombre del proceso con el foco (¿Pizarra?)
     "Win32_UI_HiDpi",                    # píxeles reales con zoom de pantalla
     "Win32_UI_Shell",                    # ShellExecuteW
+    # Para el modo «pintar en pantalla» (src/win/overlay.rs):
+    "Win32_System_DataExchange",         # portapapeles
+    "Win32_System_Memory",               # GlobalAlloc (datos del portapapeles)
+    "Win32_System_Ole",                  # CF_DIB
+    "Win32_System_SystemInformation",    # GetLocalTime (nombre de la captura)
+] }
+
+[dev-dependencies]
+# Para comprobar en el Mac el pintor de Windows (src/paint.rs)…
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
+
+[target.'cfg(not(windows))'.dev-dependencies]
+# …y que la ventana de dibujo de Windows (src/win/overlay.rs) compila, con
+# las mismas partes de la API de Windows que usa (solo se comprueba, no se
+# ejecuta: ver lib.rs).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemInformation",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]

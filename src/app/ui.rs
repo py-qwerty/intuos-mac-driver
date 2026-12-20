@@ -16,6 +16,7 @@ use eframe::egui::{
     self, Align, Color32, CornerRadius, CursorIcon, Layout, Pos2, Rect as ERect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
+use crate::annotate::{COLOR_NAMES, COLORS, StrokeSize, ToolbarMode};
 use crate::config::{Area, Config, PalmSide, ScreenChoice, ThreeFinger};
 use crate::app::state::{Screens, Shared, State};
 use crate::platform::{sys, tray};
@@ -28,16 +29,19 @@ enum Section {
     Pen,
     Touch,
     Buttons,
+    Draw,
     General,
 }
 
 impl Section {
-    const ALL: [Section; 4] = [Section::Pen, Section::Touch, Section::Buttons, Section::General];
+    const ALL: [Section; 5] = [Section::Pen, Section::Touch, Section::Buttons, Section::Draw, Section::General];
+
     fn label(self) -> &'static str {
         match self {
             Section::Pen => "Lápiz",
             Section::Touch => "Táctil",
             Section::Buttons => "Botones de la tableta",
+            Section::Draw => "Pintar en pantalla",
             Section::General => "General",
         }
     }
@@ -132,6 +136,7 @@ impl eframe::App for SettingsApp {
                         Section::Pen => self.pen_page(ui, &mut cfg),
                         Section::Touch => touch_page(ui, &mut cfg),
                         Section::Buttons => self.buttons_page(ui, &mut cfg),
+                        Section::Draw => draw_page(ui, &mut cfg),
                         Section::General => self.general_page(ui, &mut cfg),
                     }
                     ui.add_space(12.0);
@@ -226,8 +231,7 @@ fn choice<T: PartialEq + Copy>(ui: &mut Ui, id: &str, value: &mut T, options: &[
 
 /// Desplegable con todas las acciones posibles.
 fn action_choice(ui: &mut Ui, id: &str, value: &mut Action) {
-    let mut options: Vec<(Action, String)> =
-        Action::CHOICES.iter().filter(|a| a.available()).map(|a| (*a, a.label())).collect();
+    let mut options: Vec<(Action, String)> = Action::CHOICES.iter().map(|a| (*a, a.label())).collect();
     // Una acción puesta a mano en el fichero (p. ej. un atajo) no está en la
     // lista: se añade para no perderla.
     if !options.iter().any(|(a, _)| a == value) {
@@ -625,6 +629,66 @@ impl SettingsApp {
             });
         });
     }
+}
+
+fn draw_page(ui: &mut Ui, cfg: &mut Config) {
+    card(ui, "Pintar en pantalla", |ui| {
+        ui.label(
+            RichText::new(
+                "Dibuja encima de todo para enseñar cosas. Se entra y se sale con el botón que tenga la acción \
+                 «Pintar en pantalla» (por defecto el botón 1) o desde el menú.",
+            )
+            .weak(),
+        );
+        let sizes: Vec<(StrokeSize, String)> = StrokeSize::ALL.iter().map(|s| (*s, s.label().to_owned())).collect();
+        row(ui, "Grosor al empezar", "Con el botón 3 se cambia mientras pintas.", |ui| choice(ui, "grosor", &mut cfg.draw.size, &sizes));
+        let colors: Vec<(usize, String)> = COLOR_NAMES.iter().enumerate().map(|(i, n)| (i, (*n).to_owned())).collect();
+        row(ui, "Color al empezar", "Se cambia en la barra de herramientas.", |ui| {
+            let (r, g, b) = COLORS[cfg.draw.color.min(COLORS.len() - 1)];
+            let swatch = Color32::from_rgb((r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8);
+            let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+            ui.painter().circle_filled(rect.center(), 8.0, swatch);
+            choice(ui, "color", &mut cfg.draw.color, &colors);
+        });
+        let modes: Vec<(ToolbarMode, String)> =
+            [ToolbarMode::Always, ToolbarMode::OnChange].iter().map(|m| (*m, m.label().to_owned())).collect();
+        row(ui, "Barra de herramientas", "Arriba de la pantalla del lápiz; se pulsa con el lápiz.", |ui| {
+            choice(ui, "barra", &mut cfg.draw.toolbar, &modes)
+        });
+    });
+
+    card(ui, "Controles mientras pintas", |ui| {
+        let line = |ui: &mut Ui, what: &str, does: &str| {
+            row(ui, what, "", |ui| {
+                ui.label(does);
+            });
+        };
+        line(ui, "Botón lateral inferior (mantener)", "Dibujar flechas");
+        line(ui, "Botón lateral superior (mantener)", "Goma: borra lo que toques");
+        line(ui, "Botón 2 de la tableta", "Recuadro animado (otra vez: vuelve a la herramienta de antes)");
+        line(ui, "Botón 3 de la tableta", "Grosor: fino → medio → grueso");
+        line(ui, "Botón 4 de la tableta", "Deshacer; mantenido, borrar todo");
+        line(ui, "Botón 1 de la tableta", "Salir (y se borra lo dibujado)");
+        line(
+            ui,
+            "Barra de herramientas",
+            "Lápiz, fluorescente, puntero láser, flecha, recuadro, foco, colores, grosor, deshacer, borrar todo, captura y salir",
+        );
+        ui.separator();
+        ui.label(
+            RichText::new(
+                if cfg!(windows) {
+                    "La captura guarda un PNG de la pantalla con lo pintado en Imágenes ▸ Capturas de pantalla y lo copia \
+                     al portapapeles."
+                } else {
+                    "La captura guarda un PNG de la pantalla con lo pintado donde macOS guarda las capturas (normalmente \
+                     el Escritorio) y lo copia al portapapeles. La primera vez macOS pide el permiso de Grabación de pantalla."
+                },
+            )
+            .small()
+            .weak(),
+        );
+    });
 }
 
 fn touch_page(ui: &mut Ui, cfg: &mut Config) {

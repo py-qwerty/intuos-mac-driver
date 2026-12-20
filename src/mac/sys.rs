@@ -32,6 +32,12 @@ pub const NEEDS_PERMISSION: bool = true;
 /// Se llama al principio de `main` (en macOS no hay nada que preparar).
 pub fn init() {}
 
+/// Escala de la interfaz del modo pintar: en macOS todo va en puntos, así
+/// que 1 (macOS ya agranda los puntos en las pantallas Retina).
+pub fn ui_scale() -> f64 {
+    1.0
+}
+
 // ------------------------------------------------------------ Pantallas
 
 /// Las pantallas conectadas ahora mismo, en puntos globales (el mismo sistema

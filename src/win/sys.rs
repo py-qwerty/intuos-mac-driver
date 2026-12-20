@@ -10,7 +10,7 @@ use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HD
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
 use windows_sys::Win32::System::Threading::{CreateMutexW, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
-use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext};
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GWL_EXSTYLE, GetForegroundWindow, GetWindowThreadProcessId, MONITORINFOF_PRIMARY, GetWindowLongPtrW, IsWindowVisible, LWA_ALPHA, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow,
@@ -56,6 +56,14 @@ pub fn init() {
 }
 
 // ------------------------------------------------------------ Pantallas
+
+/// Escala de la interfaz del modo pintar: píxeles por punto de la pantalla
+/// principal (1,5 con el zoom de Windows al 150 %…), porque aquí todo va en
+/// píxeles reales.
+pub fn ui_scale() -> f64 {
+    // SAFETY: función sin argumentos.
+    f64::from(unsafe { GetDpiForSystem() }) / 96.0
+}
 
 /// Las pantallas conectadas, en píxeles del escritorio virtual (origen arriba
 /// a la izquierda de la pantalla principal). La app es "DPI-aware" (winit lo

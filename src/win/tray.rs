@@ -27,9 +27,10 @@ struct Tray {
     icon: TrayIcon,
     status: MenuItem,
     pause: MenuItem,
+    draw: CheckMenuItem,
     login: CheckMenuItem,
     /// Lo último que se pintó, para no tocar el menú si no cambia nada.
-    drawn: Option<(State, bool)>,
+    drawn: Option<(State, bool, bool)>,
     ticks: u64,
 }
 
@@ -54,6 +55,7 @@ fn tray_image(paused: bool) -> Option<Icon> {
 /// de la interfaz cuando la app ya ha arrancado.
 pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     let status = MenuItem::with_id("status", State::Searching.label(), false, None);
+    let draw = CheckMenuItem::with_id("draw", "Pintar en pantalla", false, false, None);
     let pause = MenuItem::with_id("pause", "Pausar el controlador", true, None);
     let settings = MenuItem::with_id("settings", "Ajustes…", true, None);
     let login = CheckMenuItem::with_id("login", "Abrir al iniciar sesión", true, false, None);
@@ -63,6 +65,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     menu.append_items(&[
         &status,
         &PredefinedMenuItem::separator(),
+        &draw,
         &pause,
         &settings,
         &login,
@@ -80,7 +83,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
     let for_menu = shared.clone();
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| on_menu(&for_menu, event.id().as_ref()))));
 
-    let mut tray = Tray { shared, icon, status, pause, login, drawn: None, ticks: 0 };
+    let mut tray = Tray { shared, icon, status, pause, draw, login, drawn: None, ticks: 0 };
     tray.tick();
     TRAY.with_borrow_mut(|slot| *slot = Some(tray));
 
@@ -106,6 +109,7 @@ pub fn install(shared: Arc<Shared>) -> Result<(), String> {
 fn on_menu(shared: &Arc<Shared>, id: &str) {
     match id {
         "pause" => shared.set_paused(!shared.paused()),
+        "draw" => shared.toggle_drawing(),
         "settings" => open_settings(shared),
         "login" => toggle_login_item(shared),
         "quit" => {
@@ -172,17 +176,21 @@ impl Tray {
     fn redraw(&mut self) {
         let state = self.shared.state();
         let login = self.shared.login_item.load(Ordering::Relaxed);
-        if self.drawn == Some((state, login)) {
+        let drawing = self.shared.drawing();
+        if self.drawn == Some((state, login, drawing)) {
             return;
         }
         let paused = state == State::Paused;
-        if self.drawn.map(|(s, _)| s == State::Paused) != Some(paused) {
+        if self.drawn.map(|(s, ..)| s == State::Paused) != Some(paused) {
             let _ = self.icon.set_icon(tray_image(paused));
         }
         self.status.set_text(state.label());
         self.pause.set_text(if paused { "Activar el controlador" } else { "Pausar el controlador" });
         let _ = self.icon.set_tooltip(Some(format!("Intuos Driver — {}", state.label())));
         self.login.set_checked(login);
-        self.drawn = Some((state, login));
+        // Pintar solo tiene sentido con la tableta funcionando (o para salir).
+        self.draw.set_checked(drawing);
+        self.draw.set_enabled(drawing || state == State::Connected);
+        self.drawn = Some((state, login, drawing));
     }
 }

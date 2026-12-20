@@ -1895,6 +1895,7 @@ dependencies = [
  "serde",
  "serde_json",
  "signal-hook",
+ "tiny-skia",
  "tray-icon",
  "windows-sys 0.61.2",
  "winit",

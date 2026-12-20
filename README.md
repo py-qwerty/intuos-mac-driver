@@ -9,8 +9,9 @@ macOS. Hace que la tableta funcione en todo el sistema:
   con dos dedos (con inercia), pellizcar, girar y gestos de 3 y 4 dedos.
 - **4 botones** de la tableta configurables (pintar en pantalla, deshacer,
   Mission Control…).
-- **Pintar en pantalla** (solo macOS): con el **botón 1** dibujas encima de
-  todo para señalar cosas, y con el mismo botón sales (ver más abajo).
+- **Pintar en pantalla** (macOS y Windows): con el **botón 1** dibujas encima de
+  todo para enseñar cosas (lápiz, fluorescente, láser, flechas, recuadros
+  animados, foco y captura al portapapeles), y con el mismo botón sales.
 
 Vive en la **barra de menús** (no tiene icono en el Dock) y está escrito en Rust.
 
@@ -87,19 +88,50 @@ teclado a medida (`Keys`) de momento solo se pueden poner editando ese fichero.
 ### Pintar en pantalla
 
 Pulsa el **botón 1** de la tableta (o elige *Pintar en pantalla* en el menú):
-aparece un marco rojo alrededor de la pantalla y lo que dibujes con el lápiz
-se queda pintado en rojo **encima de todo** (apps, barra de menús, pantalla
-completa), con el grosor según la presión. Sirve para señalar cosas en una
-presentación o al compartir pantalla.
+aparece un marco de color alrededor de la pantalla y lo que dibujes con el
+lápiz se queda pintado **encima de todo** (apps, barra de menús, pantalla
+completa). Sirve para enseñar cosas en una presentación, una clase o al
+compartir pantalla. La punta **no hace clic** mientras pintas, pero el
+puntero sigue al lápiz; el táctil funciona como siempre.
 
-- La punta **no hace clic** mientras pintas, pero el puntero sigue al lápiz.
-- Con la **goma** (el otro extremo del lápiz) borras los trazos que toques.
-- El táctil y los demás botones siguen funcionando como siempre.
-- Pulsa otra vez el **botón 1** para salir: los trazos desaparecen. También se
-  sale solo al pausar el controlador o al cedérsela a Pizarra.
+**Herramientas** (en la barra de arriba, que se pulsa con el lápiz):
 
-La acción se llama *Pintar en pantalla (entrar / salir)* en los desplegables
-de Ajustes, así que se puede poner en otro botón o en un botón del lápiz.
+| | Qué hace |
+| --- | --- |
+| Lápiz | Trazo con el grosor según la presión. |
+| Fluorescente | Trazo ancho y semitransparente, para subrayar sin tapar. |
+| Puntero láser | El trazo brilla y se desvanece solo al segundo: señalar sin tener que borrar. |
+| Flecha | Arrastra desde el origen hasta lo que quieres señalar. |
+| Recuadro | Arrastra de esquina a esquina: el borde se mueve y, al soltar, late dos veces. |
+| Foco | Oscurece la pantalla salvo un círculo alrededor del lápiz. |
+| Colores · grosor | Rojo, azul, verde y amarillo; fino, medio y grueso. |
+| Deshacer · borrar todo | |
+| Captura | Guarda un PNG de la pantalla con lo pintado (en macOS, donde guarda las capturas, normalmente el Escritorio; en Windows, en *Imágenes ▸ Capturas de pantalla*) y lo **copia al portapapeles**. |
+| Salir | Como el botón 1. |
+
+La barra se ve tenue cuando el lápiz está lejos y entera al acercarlo o al
+cambiar algo (en Ajustes se puede hacer que solo aparezca entonces).
+
+**Botones** mientras pintas:
+
+| Botón | Qué hace |
+| --- | --- |
+| Lateral inferior del lápiz (mantener) | Dibujar flechas. |
+| Lateral superior del lápiz (mantener) | Goma: borra lo que toques. |
+| Botón 2 de la tableta | Recuadro (otra vez: vuelve a la herramienta de antes). |
+| Botón 3 de la tableta | Grosor: fino → medio → grueso. |
+| Botón 4 de la tableta | Deshacer; mantenido, borrar todo. |
+| Botón 1 de la tableta | Salir (lo dibujado desaparece). |
+
+También se sale solo al pausar el controlador o al cederle la tableta a
+Pizarra. En *Ajustes ▸ Pintar en pantalla* se eligen el grosor y el color con
+los que empieza y cuándo se ve la barra. La acción *Pintar en pantalla
+(entrar / salir)* se puede poner en otro botón o en un botón del lápiz.
+
+> **En macOS, la captura necesita el permiso de Grabación de pantalla.** La primera vez
+> macOS lo pide (y se abre ese panel de Ajustes del Sistema): actívalo para
+> **Intuos Driver** y vuelve a pulsar la cámara. Como con Accesibilidad, al
+> recompilar puede hacer falta quitarlo y volver a darlo.
 
 ## Cómo funciona por dentro
 

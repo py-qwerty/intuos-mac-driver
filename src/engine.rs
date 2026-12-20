@@ -46,6 +46,13 @@ impl Engine {
         self.cfg = cfg;
     }
 
+    /// Entra o sale del modo «pintar en pantalla»: los botones del lápiz y
+    /// de la tableta pasan a mandar [`Out::DrawKey`](crate::output::Out::DrawKey).
+    pub fn set_drawing(&mut self, on: bool) {
+        self.pen.set_drawing(on);
+        self.buttons.set_drawing(on);
+    }
+
     /// ¿Tiene el lápiz prioridad ahora? (en rango sobre la zona activa, o
     /// hace muy poco).
     pub fn pen_has_priority(&self, t: f64) -> bool {

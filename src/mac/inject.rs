@@ -266,6 +266,8 @@ impl Injector {
             Out::Rotate { degrees, phase } => self.rotate(degrees, phase),
             Out::DockSwipe { horizontal, progress, velocity, phase } => self.dock_swipe(horizontal, progress, velocity, phase),
             Out::Action { action, down } => self.action(action, down),
+            // Los botones del modo pintar los gestiona la app.
+            Out::DrawKey { .. } => {}
         }
     }
 

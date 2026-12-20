@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+use crate::annotate::DrawConfig;
 use crate::output::{Action, MouseButton};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -16,6 +17,8 @@ pub struct Config {
     pub touch: TouchConfig,
     /// Los 4 botones físicos de la tableta, de izquierda a derecha.
     pub buttons: [Action; 4],
+    /// Modo «pintar en pantalla»: grosor, color y barra de herramientas.
+    pub draw: DrawConfig,
     /// Soltar la tableta mientras la app Pizarra esté abierta (ella la usa en exclusiva).
     pub yield_to_pizarra: bool,
     /// Controlador en pausa (no inyecta nada, la tableta queda en modo ratón).
@@ -28,12 +31,12 @@ impl Default for Config {
             pen: PenConfig::default(),
             touch: TouchConfig::default(),
             buttons: [
-                // Pintar en pantalla solo existe en macOS (por ahora).
-                if cfg!(windows) { Action::Mouse(MouseButton::Right) } else { Action::Draw },
+                Action::Draw,
                 Action::Undo,
                 Action::MissionControl,
                 Action::ShowDesktop,
             ],
+            draw: DrawConfig::default(),
             yield_to_pizarra: true,
             paused: false,
         }

@@ -42,6 +42,13 @@ No hace falta dar ningún permiso, a diferencia de macOS.
 | Tres dedos ↑ | Deslizar | Vista de tareas |
 | Tres dedos ↓ | Deslizar | Mostrar el escritorio |
 | Botones de la tableta | Pulsar cada uno | Hacen lo elegido en Ajustes → Botones (el detector muestra cuál es cuál) |
+| Pintar en pantalla | Botón 1 de la tableta (o menú de la bandeja → Pintar en pantalla) | Marco de color en la pantalla y barra de herramientas arriba; el lápiz dibuja encima de todo y no hace clic en las apps |
+| Herramientas | Tocar los iconos de la barra con el lápiz | Lápiz, fluorescente, láser (se desvanece), flecha, recuadro animado, foco (oscurece alrededor del lápiz) |
+| Botones del lápiz al pintar | Mantener el inferior y arrastrar / el superior y arrastrar | Flecha / goma |
+| Botones de la tableta al pintar | 2 / 3 / 4 (corto y largo) | Recuadro / grosor / deshacer y borrar todo |
+| Captura | Icono de la cámara | PNG en *Imágenes ▸ Capturas de pantalla* (sin la barra ni el marco) y la imagen en el portapapeles (pegar en Paint o Word) |
+| Zoom de pantalla | Probar con la escala de Windows al 100 % y al 150 % | La barra y los trazos se ven del mismo tamaño relativo |
+| Salir del modo pintar | Botón 1 otra vez, o la ✕ de la barra | Desaparece todo y el lápiz vuelve a hacer clic |
 | Salir | Menú de la bandeja → Salir | La tableta vuelve a su modo de fábrica |
 
 ## Diferencias con macOS
@@ -54,4 +61,5 @@ No hace falta dar ningún permiso, a diferencia de macOS.
   Girar con dos dedos no hace nada en Windows.
 - **Apps como administrador:** Windows no deja inyectar eventos en ventanas de programas abiertos «como administrador» (UIPI). Sobre esas ventanas, el lápiz y los gestos no funcionan.
 - **Pizarra:** si algún día se compila Pizarra para Windows, el controlador le cede la tableta igual que en macOS mientras su ventana tenga el foco (mira si la ventana al frente es del proceso `pizarra.exe`).
+- **Pintar en pantalla:** se dibuja con una ventana transparente por pantalla, siempre encima, que deja pasar los clics. La barra usa iconos dibujados por el propio programa (en macOS son los símbolos del sistema). La captura no pide permisos y se guarda en *Imágenes ▸ Capturas de pantalla*. Las ventanas con contenido protegido (algunos vídeos) pueden salir en negro en la captura.
 - **Al salir** la tableta recibe su modo de fábrica, pero no se reinicia su conexión USB, porque en Windows eso exige permisos de administrador.

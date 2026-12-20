@@ -90,6 +90,18 @@ pub enum Action {
     Draw,
 }
 
+/// Un botón que, en el modo «pintar en pantalla», cambia de función (ver
+/// `annotate`): se manda tal cual y allí se decide qué hace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawKey {
+    /// Botón de la tableta (0 = botón 1…).
+    Tablet(u8),
+    /// Botón lateral inferior del lápiz (el más cercano a la punta).
+    PenLower,
+    /// Botón lateral superior del lápiz.
+    PenUpper,
+}
+
 /// Atajo de teclado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Keys {
@@ -156,11 +168,6 @@ impl Action {
             Action::Draw => "Pintar en pantalla (entrar / salir)".into(),
         }
     }
-
-    /// ¿Se puede elegir en este sistema? (pintar en pantalla aún no existe en Windows)
-    pub fn available(self) -> bool {
-        !(cfg!(windows) && self == Action::Draw)
-    }
 }
 
 /// El nombre que corresponde al sistema para el que se compila.
@@ -204,4 +211,6 @@ pub enum Out {
     /// Acción con nombre (atajos, Mission Control…). `down` sirve para las que
     /// se mantienen (`Action::Mouse`); las demás se disparan al pulsar.
     Action { action: Action, down: bool },
+    /// Un botón en el modo pintar (no llega al sistema).
+    DrawKey { key: DrawKey, down: bool },
 }

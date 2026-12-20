@@ -11,7 +11,7 @@
 
 use crate::config::PenConfig;
 use crate::geometry::Rect;
-use crate::output::{Action, MouseButton, Out};
+use crate::output::{Action, DrawKey, MouseButton, Out};
 use crate::protocol::{PEN_MAX_X, PEN_MAX_Y, PenSample};
 
 pub struct Pen {
@@ -25,16 +25,42 @@ pub struct Pen {
     tip: bool,
     side: [bool; 2],
     last: Option<(f64, f64, f32)>,
+    /// Modo «pintar en pantalla»: los botones laterales mandan [`Out::DrawKey`].
+    drawing: bool,
+    /// Botones laterales pulsados en el modo pintar.
+    side_draw: [bool; 2],
+}
+
+/// La tecla de dibujo de cada botón lateral (0 inferior, 1 superior).
+fn side_key(i: usize) -> DrawKey {
+    if i == 0 { DrawKey::PenLower } else { DrawKey::PenUpper }
 }
 
 impl Pen {
     pub fn new(cfg: &PenConfig, screen: Rect) -> Self {
-        Self { cfg: cfg.clone(), screen, near: false, eraser: false, mouse: 0, tip: false, side: [false; 2], last: None }
+        Self {
+            cfg: cfg.clone(),
+            screen,
+            near: false,
+            eraser: false,
+            mouse: 0,
+            tip: false,
+            side: [false; 2],
+            last: None,
+            drawing: false,
+            side_draw: [false; 2],
+        }
     }
 
     pub fn configure(&mut self, cfg: &PenConfig, screen: Rect) {
         self.cfg = cfg.clone();
         self.screen = screen;
+    }
+
+    /// Entra o sale del modo «pintar en pantalla». Un botón lateral con la
+    /// acción `Draw` la sigue mandando (para poder salir).
+    pub fn set_drawing(&mut self, on: bool) {
+        self.drawing = on;
     }
 
     /// ¿Está el lápiz en rango ahora? (para mostrarlo en el menú)
@@ -119,10 +145,18 @@ impl Pen {
             if pressed != self.side[i] {
                 self.side[i] = pressed;
                 let action = if i == 0 { self.cfg.button1 } else { self.cfg.button2 };
-                match action {
-                    Action::Mouse(b) => self.set_mouse(b, pressed, x, y, pressure, out),
-                    Action::Nothing => {}
-                    a => out.push(Out::Action { action: a, down: pressed }),
+                if pressed && self.drawing && action != Action::Draw {
+                    self.side_draw[i] = true;
+                    out.push(Out::DrawKey { key: side_key(i), down: true });
+                } else if !pressed && self.side_draw[i] {
+                    self.side_draw[i] = false;
+                    out.push(Out::DrawKey { key: side_key(i), down: false });
+                } else {
+                    match action {
+                        Action::Mouse(b) => self.set_mouse(b, pressed, x, y, pressure, out),
+                        Action::Nothing => {}
+                        a => out.push(Out::Action { action: a, down: pressed }),
+                    }
                 }
                 changed = true;
             }
@@ -157,7 +191,9 @@ impl Pen {
             self.set_mouse(b, false, x, y, 0.0, out);
         }
         for i in 0..2 {
-            if self.side[i] {
+            if self.side_draw[i] {
+                out.push(Out::DrawKey { key: side_key(i), down: false });
+            } else if self.side[i] {
                 let action = if i == 0 { self.cfg.button1 } else { self.cfg.button2 };
                 if !matches!(action, Action::Mouse(_) | Action::Nothing) {
                     out.push(Out::Action { action, down: false });
@@ -166,6 +202,7 @@ impl Pen {
         }
         self.tip = false;
         self.side = [false; 2];
+        self.side_draw = [false; 2];
         self.near = false;
         self.last = None;
         out.push(Out::PenProximity { entering: false, eraser: self.eraser });
